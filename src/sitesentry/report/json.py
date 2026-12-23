@@ -1,0 +1,19 @@
+"""JSON report for scripts."""
+
+import json
+from dataclasses import asdict
+
+from sitesentry.models import Audit
+
+
+def render(audit: Audit) -> str:
+    return json.dumps(
+        {
+            "target": audit.target,
+            "findings": [
+                {**asdict(f), "severity": f.severity.label} for f in audit.sorted_findings()
+            ],
+            "errors": audit.errors,
+        },
+        indent=2,
+    )

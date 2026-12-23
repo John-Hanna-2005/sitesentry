@@ -1,0 +1,39 @@
+"""Command line entry point."""
+
+import argparse
+import sys
+
+from sitesentry import __version__, audit
+from sitesentry.models import Severity
+from sitesentry.report import json as json_report
+from sitesentry.report import text as text_report
+
+REPORTS = {"text": text_report.render, "json": json_report.render}
+LEVELS = {s.label: s for s in Severity}
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="sitesentry",
+        description="Audit the security configuration of a website you own.",
+        epilog="Exit codes: 0 passed, 1 findings at or above --fail-on, 2 audit incomplete.",
+    )
+    parser.add_argument("target", help="domain or URL, such as example.com")
+    parser.add_argument("--format", choices=REPORTS, default="text")
+    parser.add_argument("--fail-on", choices=LEVELS, default="high", help="default: high")
+    parser.add_argument("--email-domain", help="domain for SPF and DMARC, if it isn't the host")
+    parser.add_argument("--version", action="version", version=__version__)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        result = audit.run(args.target, args.email_domain)
+    except ValueError as error:
+        parser.error(str(error))
+    sys.stdout.write(REPORTS[args.format](result) + "\n")
+    if any(f.severity >= LEVELS[args.fail_on] for f in result.findings):
+        return 1
+    return 2 if result.errors else 0
