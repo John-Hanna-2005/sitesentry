@@ -58,7 +58,8 @@ def render(audit: Audit) -> str:
     location = {
         "physicalLocation": {
             "artifactLocation": {"uri": quote(audit.target, safe="")},
-            "region": {"startLine": 1},
+            # GitHub lists all four as required.
+            "region": {"startLine": 1, "startColumn": 1, "endLine": 1, "endColumn": 1},
         }
     }
     run = {
@@ -109,6 +110,8 @@ def _rule(finding: Finding) -> dict:
     return {
         "id": finding.rule_id,
         "shortDescription": {"text": title},
+        # GitHub requires this and shows it next to each result.
+        "fullDescription": {"text": _plain(f"{title}. {finding.fix}")},
         "help": {"text": _plain(finding.fix)},
         "defaultConfiguration": {"level": LEVELS[finding.severity]},
         "properties": properties,
@@ -118,8 +121,10 @@ def _rule(finding: Finding) -> dict:
 def _plain(text: str) -> str:
     """Make text from the audited site safe to use in a SARIF message."""
     text = "".join(c for c in text if c.isprintable())
-    # Unescaped brackets can form links (SARIF 2.1.0, section 3.11.6).
-    return text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+    # Unescaped brackets can form links, and single braces mark placeholders
+    # (SARIF 2.1.0, sections 3.11.6 and 3.11.5).
+    text = text.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+    return text.replace("{", "{{").replace("}", "}}")
 
 
 def _fingerprint(finding: Finding) -> str:

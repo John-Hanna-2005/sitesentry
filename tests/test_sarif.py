@@ -108,3 +108,22 @@ def test_cli_writes_sarif_and_keeps_exit_code(monkeypatch, capsys):
     assert cli.main(["example.com", "--format", "sarif"]) == 2
     run = json.loads(capsys.readouterr().out)["runs"][0]
     assert run["invocations"][0]["executionSuccessful"] is False
+
+
+def test_braces_are_not_read_as_placeholders():
+    hostile = finding(detail="nginx/1 {0}")
+    audit = Audit("example.com", [hostile], errors=["DNS: {1}"])
+    run = run_of(audit)
+    assert "nginx/1 {{0}}" in run["results"][0]["message"]["text"]
+    (notification,) = run["invocations"][0]["toolExecutionNotifications"]
+    assert "{{1}}" in notification["message"]["text"]
+
+
+def test_has_the_properties_github_requires():
+    run = run_of(Audit("example.com", [finding()]))
+    (rule,) = run["tool"]["driver"]["rules"]
+    for name in ("shortDescription", "fullDescription", "help"):
+        assert rule[name]["text"]
+    (result,) = run["results"]
+    region = result["locations"][0]["physicalLocation"]["region"]
+    assert set(region) == {"startLine", "startColumn", "endLine", "endColumn"}
