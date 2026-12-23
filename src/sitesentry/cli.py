@@ -6,9 +6,10 @@ import sys
 from sitesentry import __version__, audit
 from sitesentry.models import Severity
 from sitesentry.report import json as json_report
+from sitesentry.report import sarif as sarif_report
 from sitesentry.report import text as text_report
 
-REPORTS = {"text": text_report.render, "json": json_report.render}
+REPORTS = {"text": text_report.render, "json": json_report.render, "sarif": sarif_report.render}
 LEVELS = {s.label: s for s in Severity}
 
 
