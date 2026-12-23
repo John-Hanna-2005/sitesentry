@@ -29,10 +29,28 @@ sitesentry example.com
 Options:
 
 - `--format json` prints a report for scripts.
+- `--format sarif` prints a [SARIF](#sarif-output) report.
 - `--fail-on medium` sets the lowest severity that makes the command fail. The default is `high`.
 - `--email-domain example.com` sets the domain for SPF and DMARC when it differs from the host.
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish.
+
+## SARIF output
+
+```bash
+sitesentry example.com --format sarif > sitesentry.sarif
+```
+
+The report is SARIF 2.1.0, which GitHub code scanning can import. It has one rule per rule ID found:
+
+| Severity | `level` | `security-severity` |
+| --- | --- | --- |
+| high | `error` | 8.0 |
+| medium | `warning` | 5.0 |
+| low | `note` | 2.0 |
+| info | `note` | not set |
+
+If one rule has findings of different severities, its score is the highest of them. Checks that couldn't finish are listed as tool notifications, `executionSuccessful` is `false`, and the exit code follows the rules above.
 
 ## Design notes
 
@@ -45,6 +63,8 @@ Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks 
 
 - Only the home page is checked, so headers set on other routes are missed.
 - Session cookies are recognized by name.
+- A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.
+- Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading.
 - SPF `include` and `redirect` targets aren't followed, and DKIM isn't checked.
 
 Planned work is in the [issues](https://github.com/John-Hanna-2005/sitesentry/issues).
