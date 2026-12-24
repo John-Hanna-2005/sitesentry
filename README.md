@@ -30,10 +30,20 @@ Options:
 
 - `--format json` prints a report for scripts.
 - `--format sarif` prints a [SARIF](#sarif-output) report.
+- `--format html` prints an [HTML report](#html-report).
+- `--output report.txt` writes the report to a file instead of the terminal, replacing the file if it exists.
 - `--fail-on medium` sets the lowest severity that makes the command fail. The default is `high`.
 - `--email-domain example.com` sets the domain for SPF and DMARC when it differs from the host.
 
-Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish.
+Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
+
+## HTML report
+
+```bash
+sitesentry example.com --format html --output report.html
+```
+
+The report is one file with inline styles and no scripts, images or links, so opening it makes no requests. It's laid out to be read on a phone or printed. Everything taken from the audited site is escaped. If some checks couldn't finish, they're listed above the findings.
 
 ## SARIF output
 
@@ -62,6 +72,7 @@ If one rule has findings of different severities, its score is the highest of th
 ## Limitations
 
 - Only the home page is checked, so headers set on other routes are missed.
+- The HTML report shows one run. It can quote response header values, redirect URLs and cookie names, so look it over before sharing it.
 - Session cookies are recognized by name.
 - A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.
 - Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading.

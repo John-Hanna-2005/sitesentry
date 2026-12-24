@@ -13,7 +13,10 @@ def check(response: Response) -> list[Finding]:
     findings = []
     for raw in response.get_all("set-cookie"):
         pair, *rest = raw.split(";")
-        name = pair.partition("=")[0].strip()
+        name, separator, _ = pair.partition("=")
+        # Without "=" the whole pair is the value of a cookie with no name
+        # (RFC 6265bis, section 5.6), so it must not be reported as the name.
+        name = name.strip() if separator else ""
         attributes = {
             key.strip().lower(): value.strip().lower()
             for key, _, value in (part.partition("=") for part in rest)
