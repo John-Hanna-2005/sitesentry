@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from pathlib import Path
 
 from sitesentry import __version__, audit
 from sitesentry.models import Severity
@@ -17,10 +18,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="sitesentry",
         description="Audit the security configuration of a website you own.",
-        epilog="Exit codes: 0 passed, 1 findings at or above --fail-on, 2 audit incomplete.",
+        epilog="Exit codes: 0 passed, 1 findings at or above --fail-on, "
+        "2 audit incomplete or report not written.",
     )
     parser.add_argument("target", help="domain or URL, such as example.com")
     parser.add_argument("--format", choices=REPORTS, default="text")
+    parser.add_argument("--output", metavar="FILE", help="write the report to FILE, replacing it")
     parser.add_argument("--fail-on", choices=LEVELS, default="high", help="default: high")
     parser.add_argument("--email-domain", help="domain for SPF and DMARC, if it isn't the host")
     parser.add_argument("--version", action="version", version=__version__)
@@ -34,7 +37,16 @@ def main(argv: list[str] | None = None) -> int:
         result = audit.run(args.target, args.email_domain)
     except ValueError as error:
         parser.error(str(error))
-    sys.stdout.write(REPORTS[args.format](result) + "\n")
+    report = REPORTS[args.format](result) + "\n"
+    if args.output is None:
+        sys.stdout.write(report)
+    else:
+        try:
+            Path(args.output).write_text(report, encoding="utf-8")
+        except OSError as error:
+            # The report was asked for and doesn't exist, so this can't pass.
+            sys.stderr.write(f"sitesentry: error: cannot write the report: {error}\n")
+            return 2
     if any(f.severity >= LEVELS[args.fail_on] for f in result.findings):
         return 1
     return 2 if result.errors else 0

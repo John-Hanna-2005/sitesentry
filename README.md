@@ -30,10 +30,11 @@ Options:
 
 - `--format json` prints a report for scripts.
 - `--format sarif` prints a [SARIF](#sarif-output) report.
+- `--output report.txt` writes the report to a file instead of the terminal, replacing the file if it exists.
 - `--fail-on medium` sets the lowest severity that makes the command fail. The default is `high`.
 - `--email-domain example.com` sets the domain for SPF and DMARC when it differs from the host.
 
-Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish.
+Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
 
 ## SARIF output
 
