@@ -53,6 +53,9 @@ def test_hostile_headers_stay_text(monkeypatch, capsys):
     assert cli.main(["example.com", "--format", "html"]) == 1
     source = capsys.readouterr().out
     assert_inert(source)
+    policy = {"http-equiv": "Content-Security-Policy", "content": html.POLICY}
+    assert ("meta", policy) in Page(source).tags
+    assert html.POLICY.startswith("default-src 'none';")
     text = Page(source).text
     assert f"nginx/1 {HOSTILE}" in text
     assert f"ended at http://example.com/{HOSTILE}." in text

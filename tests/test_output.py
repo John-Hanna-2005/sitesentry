@@ -37,3 +37,17 @@ def test_unwritable_output_is_not_a_pass(bare_site, tmp_path, capsys, name):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "cannot write the report" in captured.err
+
+
+@pytest.mark.parametrize("report_format", ["text", "json", "sarif", "html"])
+def test_nameless_cookie_value_is_not_reported(monkeypatch, capsys, report_format):
+    # With no "=", browsers read the whole string as the value of an unnamed cookie.
+    headers = (("set-cookie", "s3cretvalue; Path=/"),)
+    response = Response("https://example.com/", 200, headers)
+    monkeypatch.setattr(fetch, "fetch", lambda url: response)
+    monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
+    monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
+    cli.main(["example.com", "--format", report_format])
+    report = capsys.readouterr().out
+    assert "COOKIE-SECURE" in report or "missing Secure" in report
+    assert "s3cretvalue" not in report
