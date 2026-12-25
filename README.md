@@ -4,7 +4,7 @@
 
 A command line tool that checks a website's security configuration and says how to fix what it finds. It's built for people who run small sites and want a clear list, not a grade.
 
-SiteSentry is passive. It makes two ordinary page requests, one TLS handshake and two DNS lookups. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
+SiteSentry is passive. It makes two ordinary page requests, one TLS handshake and two DNS lookups, plus up to ten more to follow SPF `include` and `redirect`. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
 
 ## What it checks
 
@@ -13,7 +13,7 @@ SiteSentry is passive. It makes two ordinary page requests, one TLS handshake an
 | TLS | Certificate validity and expiry, HTTP to HTTPS redirect |
 | Headers | HSTS, Content-Security-Policy, framing, MIME sniffing, Referrer-Policy, server version |
 | Cookies | Secure, HttpOnly on session cookies, SameSite |
-| Email DNS | SPF and DMARC |
+| Email DNS | SPF, including its [10-lookup limit](#spf), and DMARC |
 
 ## Install and run
 
@@ -36,6 +36,12 @@ Options:
 - `--email-domain example.com` sets the domain for SPF and DMARC when it differs from the host.
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
+
+## SPF
+
+SiteSentry follows `include` and `redirect` and counts the terms that make a receiver query DNS: `include`, `redirect`, `a`, `mx`, `ptr` and `exists`, in every record reached. [RFC 7208](https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4) allows 10. It reports records over the limit, loops, targets without exactly one SPF record, and `+all` reached through an `include` or `redirect`.
+
+If a target can't be looked up, or uses macros, the audit is reported as incomplete.
 
 ## HTML report
 
@@ -76,7 +82,10 @@ If one rule has findings of different severities, its score is the highest of th
 - Session cookies are recognized by name.
 - A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.
 - Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading.
-- SPF `include` and `redirect` targets aren't followed, and DKIM isn't checked.
+- The SPF count is the most a receiver could need. A sender that matches an early term stops sooner, so an over-limit record can still pass some mail.
+- SPF counting stops at the eleventh lookup, so problems further into an over-limit record aren't reported.
+- SPF isn't fully validated. Syntax errors, the limit on lookups that return nothing and the number of addresses behind `mx` and `ptr` aren't checked.
+- DKIM isn't checked.
 
 Planned work is in the [issues](https://github.com/John-Hanna-2005/sitesentry/issues).
 
