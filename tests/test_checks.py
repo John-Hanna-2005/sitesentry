@@ -119,4 +119,4 @@ def test_redirect():
 )
 def test_email_dns(spf, dmarc, expected):
     zone = {"example.com": spf, "_dmarc.example.com": dmarc}
-    assert ids(email_dns.check("example.com", zone.__getitem__)) == expected
+    assert ids(email_dns.check("example.com", zone.__getitem__, [])) == expected

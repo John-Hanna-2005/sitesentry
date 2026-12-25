@@ -30,7 +30,7 @@ def run(target: str, email_domain: str | None = None) -> Audit:
         "HTTPS": https_checks,
         "HTTP redirect": lambda: tls.check_redirect(fetch.fetch(f"http://{host}/")),
         "Email DNS": lambda: email_dns.check(
-            email_domain or host.removeprefix("www."), fetch.lookup_txt
+            email_domain or host.removeprefix("www."), fetch.lookup_txt, audit.errors
         ),
     }
     # One failed step shouldn't hide the others, but it must show in the report.

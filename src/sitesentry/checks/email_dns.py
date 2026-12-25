@@ -1,50 +1,12 @@
 """SPF and DMARC checks. DKIM needs a selector, so it isn't covered yet."""
 
-from collections.abc import Callable
-
+from sitesentry.checks import spf
+from sitesentry.checks.spf import TxtLookup
 from sitesentry.models import Finding, Severity
 
-TxtLookup = Callable[[str], list[str]]
 
-
-def check(domain: str, lookup: TxtLookup) -> list[Finding]:
-    return [*check_spf(domain, lookup), *check_dmarc(domain, lookup)]
-
-
-def check_spf(domain: str, lookup: TxtLookup) -> list[Finding]:
-    records = [r for r in lookup(domain) if r.lower().split(" ")[0] == "v=spf1"]
-    if not records:
-        return [
-            Finding(
-                "DNS-SPF-MISSING",
-                Severity.MEDIUM,
-                "No SPF record",
-                f"{domain} doesn't say which servers may send its email.",
-                'Publish a TXT record. If the domain sends no email, use "v=spf1 -all".',
-            )
-        ]
-    if len(records) > 1:
-        return [
-            Finding(
-                "DNS-SPF-MULTIPLE",
-                Severity.MEDIUM,
-                "More than one SPF record",
-                "Receivers treat this as a permanent error, so SPF fails.",
-                "Merge them into one record.",
-            )
-        ]
-    terms = records[0].lower().split()
-    if "+all" in terms or "all" in terms:
-        return [
-            Finding(
-                "DNS-SPF-PASS-ALL",
-                Severity.HIGH,
-                "SPF allows any sender",
-                "The record ends in +all, so every server on the internet passes.",
-                "End the record with ~all or -all.",
-            )
-        ]
-    return []
+def check(domain: str, lookup: TxtLookup, errors: list[str]) -> list[Finding]:
+    return [*spf.check(domain, lookup, errors), *check_dmarc(domain, lookup)]
 
 
 def check_dmarc(domain: str, lookup: TxtLookup) -> list[Finding]:
