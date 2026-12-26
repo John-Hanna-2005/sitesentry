@@ -4,7 +4,7 @@
 
 A command line tool that checks a website's security configuration and says how to fix what it finds. It's built for people who run small sites and want a clear list, not a grade.
 
-SiteSentry is passive. It makes two ordinary page requests, one TLS handshake and two DNS lookups, plus up to ten more to follow SPF `include` and `redirect`. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
+SiteSentry is passive. It makes two ordinary page requests, one TLS handshake and two DNS lookups, plus up to ten more to follow SPF `include` and `redirect` and one for each DKIM selector you name. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
 
 ## What it checks
 
@@ -13,7 +13,7 @@ SiteSentry is passive. It makes two ordinary page requests, one TLS handshake an
 | TLS | Certificate validity and expiry, HTTP to HTTPS redirect |
 | Headers | HSTS, Content-Security-Policy, framing, MIME sniffing, Referrer-Policy, server version |
 | Cookies | Secure, HttpOnly on session cookies, SameSite |
-| Email DNS | SPF, including its [10-lookup limit](#spf), and DMARC |
+| Email DNS | SPF, including its [10-lookup limit](#spf), DMARC, and [DKIM](#dkim) for selectors you name |
 
 ## Install and run
 
@@ -33,7 +33,8 @@ Options:
 - `--format html` prints an [HTML report](#html-report).
 - `--output report.txt` writes the report to a file instead of the terminal, replacing the file if it exists.
 - `--fail-on medium` sets the lowest severity that makes the command fail. The default is `high`.
-- `--email-domain example.com` sets the domain for SPF and DMARC when it differs from the host.
+- `--email-domain example.com` sets the domain for SPF, DMARC and DKIM when it differs from the host.
+- `--dkim-selector google` checks the [DKIM](#dkim) key for that selector. Repeat it to check more.
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
 
@@ -42,6 +43,26 @@ Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks 
 SiteSentry follows `include` and `redirect` and counts the terms that make a receiver query DNS: `include`, `redirect`, `a`, `mx`, `ptr` and `exists`, in every record reached. [RFC 7208](https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4) allows 10. It reports records over the limit, loops, targets without exactly one SPF record, and `+all` reached through an `include` or `redirect`.
 
 If a target can't be looked up, or uses macros, the audit is reported as incomplete.
+
+## DKIM
+
+```bash
+sitesentry example.com --dkim-selector google --dkim-selector s1
+```
+
+A DKIM key lives at `<selector>._domainkey.<domain>`, and DNS has no way to list the selectors in use. Find yours in your mail provider's settings, or after `s=` in the `DKIM-Signature` header of a message you sent.
+
+For each selector, SiteSentry reports:
+
+| Finding | Severity |
+| --- | --- |
+| No key record | medium |
+| Revoked key (empty `p=`) | medium |
+| Malformed record or unreadable key | medium |
+| RSA key under 1024 bits, which receivers [treat as invalid](https://www.rfc-editor.org/rfc/rfc8301#section-3.2) | medium |
+| RSA key of 1024 bits or more, but under 2048 | low |
+
+Ed25519 keys are accepted. A key type other than RSA or Ed25519, or a failed lookup, is reported as an incomplete audit. Without `--dkim-selector`, the report says DKIM wasn't checked, and the exit code isn't affected.
 
 ## HTML report
 
@@ -66,7 +87,7 @@ The report is SARIF 2.1.0, which GitHub code scanning can import. It has one rul
 | low | `note` | 2.0 |
 | info | `note` | not set |
 
-If one rule has findings of different severities, its score is the highest of them. Checks that couldn't finish are listed as tool notifications, `executionSuccessful` is `false`, and the exit code follows the rules above.
+If one rule has findings of different severities, its score is the highest of them. Checks that couldn't finish are listed as tool notifications, `executionSuccessful` is `false`, and the exit code follows the rules above. Notes on what wasn't checked are also listed as notifications, and change neither.
 
 ## Design notes
 
@@ -85,7 +106,7 @@ If one rule has findings of different severities, its score is the highest of th
 - The SPF count is the most a receiver could need. A sender that matches an early term stops sooner, so an over-limit record can still pass some mail.
 - SPF counting stops at the eleventh lookup, so problems further into an over-limit record aren't reported.
 - SPF isn't fully validated. Syntax errors, the limit on lookups that return nothing and the number of addresses behind `mx` and `ptr` aren't checked.
-- DKIM isn't checked.
+- DKIM is only checked for the selectors you name. The record's `h=`, `s=` and `t=` tags aren't checked, and neither is whether your mail is actually signed.
 
 Planned work is in the [issues](https://github.com/John-Hanna-2005/sitesentry/issues).
 

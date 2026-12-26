@@ -1,9 +1,11 @@
 """Runs every check against one site."""
 
+from collections.abc import Sequence
+from functools import partial
 from urllib.parse import urlsplit
 
 from sitesentry import fetch
-from sitesentry.checks import cookies, email_dns, headers, tls
+from sitesentry.checks import cookies, dkim, email_dns, headers, tls
 from sitesentry.models import Audit
 
 
@@ -17,8 +19,19 @@ def normalize_target(target: str) -> str:
     return parts.hostname
 
 
-def run(target: str, email_domain: str | None = None) -> Audit:
+def normalize_selectors(selectors: Sequence[str]) -> list[str]:
+    """Check DKIM selectors are DNS names, and drop repeats."""
+    for selector in selectors:
+        if not dkim.SELECTOR.fullmatch(selector):
+            raise ValueError(f"not a DKIM selector: {selector!r}")
+    # DNS names don't depend on case.
+    return list(dict.fromkeys(selector.lower() for selector in selectors))
+
+
+def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[str] = ()) -> Audit:
     host = normalize_target(target)
+    selectors = normalize_selectors(dkim_selectors)
+    domain = email_domain or host.removeprefix("www.")
     audit = Audit(target=host)
 
     def https_checks():
@@ -29,10 +42,16 @@ def run(target: str, email_domain: str | None = None) -> Audit:
         "TLS": lambda: tls.check(fetch.inspect_tls(host)),
         "HTTPS": https_checks,
         "HTTP redirect": lambda: tls.check_redirect(fetch.fetch(f"http://{host}/")),
-        "Email DNS": lambda: email_dns.check(
-            email_domain or host.removeprefix("www."), fetch.lookup_txt, audit.errors
-        ),
+        "Email DNS": lambda: email_dns.check(domain, fetch.lookup_txt, audit.errors),
     }
+    for selector in selectors:
+        steps[f"DKIM {selector}"] = partial(
+            dkim.check, selector, domain, fetch.lookup_txt, audit.errors
+        )
+    if not selectors:
+        audit.notes.append(
+            "DKIM wasn't checked. Use --dkim-selector to name a selector you sign with."
+        )
     # One failed step shouldn't hide the others, but it must show in the report.
     for name, step in steps.items():
         try:

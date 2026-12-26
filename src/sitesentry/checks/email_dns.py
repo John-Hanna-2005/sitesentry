@@ -1,4 +1,4 @@
-"""SPF and DMARC checks. DKIM needs a selector, so it isn't covered yet."""
+"""SPF and DMARC checks. DKIM needs a selector, so it's in dkim.py."""
 
 from sitesentry.checks import spf
 from sitesentry.checks.spf import TxtLookup

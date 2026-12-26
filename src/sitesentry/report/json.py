@@ -14,6 +14,7 @@ def render(audit: Audit) -> str:
                 {**asdict(f), "severity": f.severity.label} for f in audit.sorted_findings()
             ],
             "errors": audit.errors,
+            "notes": audit.notes,
         },
         indent=2,
     )

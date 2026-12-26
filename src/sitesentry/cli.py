@@ -31,7 +31,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--format", choices=REPORTS, default="text")
     parser.add_argument("--output", metavar="FILE", help="write the report to FILE, replacing it")
     parser.add_argument("--fail-on", choices=LEVELS, default="high", help="default: high")
-    parser.add_argument("--email-domain", help="domain for SPF and DMARC, if it isn't the host")
+    parser.add_argument("--email-domain", help="domain for SPF, DMARC and DKIM, if not the host")
+    parser.add_argument(
+        "--dkim-selector",
+        action="append",
+        default=[],
+        metavar="SELECTOR",
+        help="check the DKIM key for this selector; repeat for more",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     return parser
 
@@ -40,7 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        result = audit.run(args.target, args.email_domain)
+        result = audit.run(args.target, args.email_domain, args.dkim_selector)
     except ValueError as error:
         parser.error(str(error))
     report = REPORTS[args.format](result) + "\n"

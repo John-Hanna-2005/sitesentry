@@ -26,6 +26,10 @@ RULES = {
     "COOKIE-HTTPONLY": "Session cookie is missing HttpOnly",
     "COOKIE-SAMESITE": "Cookie does not set SameSite",
     "COOKIE-SECURE": "Cookie is missing Secure",
+    "DNS-DKIM-INVALID": "DKIM record is invalid",
+    "DNS-DKIM-MISSING": "No DKIM record for the selector",
+    "DNS-DKIM-REVOKED": "DKIM key is revoked",
+    "DNS-DKIM-WEAK-KEY": "DKIM RSA key is under 2048 bits",
     "DNS-DMARC-MISSING": "No usable DMARC record",
     "DNS-DMARC-NONE": "DMARC only monitors",
     "DNS-SPF-BROKEN-REFERENCE": "SPF include or redirect does not resolve",
@@ -85,7 +89,8 @@ def render(audit: Audit) -> str:
                         "message": {"text": _plain(f"Check could not finish: {error}")},
                     }
                     for error in audit.errors
-                ],
+                ]
+                + [{"level": "note", "message": {"text": _plain(note)}} for note in audit.notes],
             }
         ],
         "results": [

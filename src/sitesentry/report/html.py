@@ -65,6 +65,13 @@ def render(audit: Audit, now: datetime | None = None) -> str:
             "</ul>",
             "</section>",
         ]
+    if audit.notes:
+        lines += [
+            "<h2>Not checked</h2>",
+            "<ul>",
+            *(f"<li>{_text(note)}</li>" for note in audit.notes),
+            "</ul>",
+        ]
     lines.append("<h2>Findings</h2>")
     if audit.findings:
         lines += [_finding(f) for f in audit.sorted_findings()]
