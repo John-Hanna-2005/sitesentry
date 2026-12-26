@@ -55,6 +55,8 @@ class Audit:
     target: str
     findings: list[Finding] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    # What was left out on purpose. It doesn't affect the exit code.
+    notes: list[str] = field(default_factory=list)
 
     def sorted_findings(self) -> list[Finding]:
         return sorted(self.findings, key=lambda f: (-f.severity, f.rule_id))

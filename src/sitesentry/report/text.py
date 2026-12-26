@@ -14,6 +14,8 @@ def render(audit: Audit) -> str:
         ]
     if audit.errors:
         lines += ["Checks that could not finish:", *(f"  {e}" for e in audit.errors), ""]
+    if audit.notes:
+        lines += ["Not checked:", *(f"  {n}" for n in audit.notes), ""]
     counts = [
         f"{sum(f.severity == level for f in audit.findings)} {level.label}"
         for level in sorted(Severity, reverse=True)
