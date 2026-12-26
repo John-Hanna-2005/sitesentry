@@ -87,7 +87,7 @@ The report is SARIF 2.1.0, which GitHub code scanning can import. It has one rul
 | low | `note` | 2.0 |
 | info | `note` | not set |
 
-If one rule has findings of different severities, its score is the highest of them. Checks that couldn't finish are listed as tool notifications, as are notes on what wasn't checked, `executionSuccessful` is `false`, and the exit code follows the rules above.
+If one rule has findings of different severities, its score is the highest of them. Checks that couldn't finish are listed as tool notifications, `executionSuccessful` is `false`, and the exit code follows the rules above. Notes on what wasn't checked are also listed as notifications, and change neither.
 
 ## Design notes
 

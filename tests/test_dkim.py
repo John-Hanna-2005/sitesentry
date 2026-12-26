@@ -207,7 +207,7 @@ def test_dkim_is_checked_when_other_email_lookups_fail(site):
     assert [f.rule_id for f in result.findings] == ["DNS-DKIM-MISSING"]
 
 
-@pytest.mark.parametrize("selector", ["", "a b", "a..b", ".a", "a.", "x" * 64, "a/b"])
+@pytest.mark.parametrize("selector", ["", "a b", "a..b", ".a", "a.", "x" * 64, "a/b", "\u017f1", "\u212a1"])
 def test_bad_selector_is_a_usage_error(site, capsys, selector):
     with pytest.raises(SystemExit) as error:
         cli.main(["example.com", "--dkim-selector", selector])

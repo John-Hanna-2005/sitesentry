@@ -15,7 +15,8 @@ ED25519_BYTES = 32  # RFC 8463.
 RSA_OID = bytes.fromhex("2a864886f70d010101")  # 1.2.840.113549.1.1.1
 INTEGER, BIT_STRING, OID, SEQUENCE = 0x02, 0x03, 0x06, 0x30
 
-SELECTOR = re.compile(r"[a-z0-9_-]{1,63}(\.[a-z0-9_-]{1,63})*", re.IGNORECASE)
+# Without re.ASCII, ignoring case also matches letters such as the long s and the Kelvin sign.
+SELECTOR = re.compile(r"[a-z0-9_-]{1,63}(\.[a-z0-9_-]{1,63})*", re.IGNORECASE | re.ASCII)
 
 
 def check(selector: str, domain: str, lookup: TxtLookup, errors: list[str]) -> list[Finding]:
