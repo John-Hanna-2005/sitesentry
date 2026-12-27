@@ -76,6 +76,9 @@ def _single_version_context(version: ssl.TLSVersion) -> ssl.SSLContext:
     context.verify_mode = ssl.CERT_NONE
     # Current OpenSSL only offers TLS 1.0 and 1.1 at security level 0.
     context.set_ciphers("ALL:@SECLEVEL=0")
+    # OpenSSL 3 drops servers without secure renegotiation (RFC 5746), which old
+    # servers may lack. Python only names this option from 3.12.
+    context.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
     with warnings.catch_warnings():
         # Python deprecates naming the old versions, which is the point here.
         warnings.simplefilter("ignore", DeprecationWarning)

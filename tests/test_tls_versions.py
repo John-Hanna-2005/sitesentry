@@ -22,6 +22,8 @@ ALERT_PROTOCOL_VERSION = bytes.fromhex("15030100020246")
 ALERT_HANDSHAKE_FAILURE = bytes.fromhex("15030100020228")
 # A ServerHello choosing TLS 1.2, which a TLS 1.0 client didn't offer.
 SERVER_HELLO_1_2 = bytes.fromhex("160303002a020000260303" + "11" * 32 + "00002f00")
+# A ServerHello choosing TLS 1.0, without the RFC 5746 renegotiation extension.
+LEGACY_SERVER_HELLO_1_0 = bytes.fromhex("160301002a020000260301" + "11" * 32 + "00002f00")
 
 
 @contextlib.contextmanager
@@ -104,6 +106,14 @@ def test_server_that_turns_the_version_down(answer):
 def test_unclear_answer_is_not_a_refusal(answer):
     with pytest.raises(OSError, match="not tested"):
         probe(reply(answer))
+
+
+def test_server_without_secure_renegotiation_is_not_dropped():
+    # The server stops after its hello, so the handshake still can't finish.
+    # It must fail for that reason, not because the client refused the server.
+    with pytest.raises(OSError) as raised:
+        probe(reply(LEGACY_SERVER_HELLO_1_0))
+    assert "renegotiation" not in str(raised.value).lower()
 
 
 @pytest.mark.parametrize(
