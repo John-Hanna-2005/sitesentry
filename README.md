@@ -4,13 +4,13 @@
 
 A command line tool that checks a website's security configuration and says how to fix what it finds. It's built for people who run small sites and want a clear list, not a grade.
 
-SiteSentry is passive. It makes two ordinary page requests, one TLS handshake and two DNS lookups, plus up to ten more to follow SPF `include` and `redirect` and one for each DKIM selector you name. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
+SiteSentry is passive. It makes two ordinary page requests, three TLS handshakes and two DNS lookups, plus up to ten more to follow SPF `include` and `redirect` and one for each DKIM selector you name. It doesn't crawl, guess paths or send attack payloads. Only run it on sites you own or have permission to test.
 
 ## What it checks
 
 | Area | Checks |
 | --- | --- |
-| TLS | Certificate validity and expiry, HTTP to HTTPS redirect |
+| TLS | Certificate validity and expiry, [TLS 1.0 and 1.1](#old-tls-versions), HTTP to HTTPS redirect |
 | Headers | HSTS, Content-Security-Policy, framing, MIME sniffing, Referrer-Policy, server version |
 | Cookies | Secure, HttpOnly on session cookies, SameSite |
 | Email DNS | SPF, including its [10-lookup limit](#spf), DMARC, and [DKIM](#dkim) for selectors you name |
@@ -37,6 +37,12 @@ Options:
 - `--dkim-selector google` checks the [DKIM](#dkim) key for that selector. Repeat it to check more.
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
+
+## Old TLS versions
+
+SiteSentry makes one handshake offering only TLS 1.0 and one offering only TLS 1.1, and reports each one the server completes (medium severity). [RFC 8996](https://www.rfc-editor.org/rfc/rfc8996) says neither version may be used.
+
+A version counts as refused only if the server answers with a `protocol_version` alert or picks a version that wasn't offered. Anything else, including a local OpenSSL that can't offer the version, is reported as not tested, and the audit is incomplete.
 
 ## SPF
 
@@ -101,6 +107,8 @@ If one rule has findings of different severities, its score is the highest of th
 - Only the home page is checked, so headers set on other routes are missed.
 - The HTML report shows one run. It can quote response header values, redirect URLs and cookie names, so look it over before sharing it.
 - Session cookies are recognized by name.
+- Some servers turn an old TLS version down by closing the connection or with a general `handshake_failure` alert. Those can't be told apart from other failures, so they show as not tested.
+- The old version handshakes can only use ciphers the local OpenSSL has, and only reach the server that answers this connection, not every server behind the name. SSL 3.0 and earlier aren't checked.
 - A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.
 - Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading.
 - The SPF count is the most a receiver could need. A sender that matches an early term stops sooner, so an over-limit record can still pass some mail.

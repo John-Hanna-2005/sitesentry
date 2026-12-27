@@ -1,4 +1,4 @@
-"""Certificate and HTTPS redirect checks."""
+"""Certificate, protocol version and HTTPS redirect checks."""
 
 from datetime import UTC, datetime
 
@@ -28,6 +28,22 @@ def check(tls: TlsInfo, now: datetime | None = None) -> list[Finding]:
             "TLS certificate expires soon",
             f"It expires in {days} days, on {tls.expires:%Y-%m-%d}.",
             "Renew it, and check that automatic renewal is working.",
+        )
+    ]
+
+
+def check_old_version(version: str, accepted: bool) -> list[Finding]:
+    """Takes whether a handshake limited to TLS `version` succeeded."""
+    if not accepted:
+        return []
+    return [
+        Finding(
+            "TLS-OLD-VERSION",
+            Severity.MEDIUM,
+            f"Server accepts TLS {version}",
+            f"A handshake offering only TLS {version} succeeded. "
+            "RFC 8996 says TLS 1.0 and 1.1 must not be used.",
+            "Disable TLS 1.0 and 1.1 on the server or CDN, and require TLS 1.2 or newer.",
         )
     ]
 

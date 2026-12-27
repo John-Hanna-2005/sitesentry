@@ -1,5 +1,6 @@
 """Runs every check against one site."""
 
+import ssl
 from collections.abc import Sequence
 from functools import partial
 from urllib.parse import urlsplit
@@ -7,6 +8,8 @@ from urllib.parse import urlsplit
 from sitesentry import fetch
 from sitesentry.checks import cookies, dkim, email_dns, headers, tls
 from sitesentry.models import Audit
+
+OLD_TLS_VERSIONS = {"1.0": ssl.TLSVersion.TLSv1, "1.1": ssl.TLSVersion.TLSv1_1}
 
 
 def normalize_target(target: str) -> str:
@@ -44,6 +47,8 @@ def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[s
         "HTTP redirect": lambda: tls.check_redirect(fetch.fetch(f"http://{host}/")),
         "Email DNS": lambda: email_dns.check(domain, fetch.lookup_txt, audit.errors),
     }
+    for name, version in OLD_TLS_VERSIONS.items():
+        steps[f"TLS {name}"] = partial(_old_version_check, host, name, version)
     for selector in selectors:
         steps[f"DKIM {selector}"] = partial(
             dkim.check, selector, domain, fetch.lookup_txt, audit.errors
@@ -59,3 +64,7 @@ def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[s
         except OSError as error:
             audit.errors.append(f"{name}: {error}")
     return audit
+
+
+def _old_version_check(host: str, name: str, version: ssl.TLSVersion):
+    return tls.check_old_version(name, fetch.accepts_tls_version(host, version))

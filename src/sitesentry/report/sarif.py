@@ -50,6 +50,7 @@ RULES = {
     "TLS-EXPIRING": "TLS certificate expires soon",
     "TLS-INVALID": "TLS certificate failed verification",
     "TLS-NO-REDIRECT": "HTTP does not redirect to HTTPS",
+    "TLS-OLD-VERSION": "Server accepts TLS 1.0 or 1.1",
 }
 
 

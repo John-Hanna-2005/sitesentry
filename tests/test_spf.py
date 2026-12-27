@@ -166,6 +166,7 @@ def test_unfollowed_include_makes_the_audit_incomplete(monkeypatch, capsys):
 
     monkeypatch.setattr(fetch, "fetch", lambda url: Response("https://example.com/", 200))
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
+    monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lookup)
     assert cli.main(["example.com"]) == 2
     assert "SPF: DNS lookup failed for slow.test" in capsys.readouterr().out
