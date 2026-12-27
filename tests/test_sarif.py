@@ -103,7 +103,7 @@ def test_cli_writes_sarif_and_keeps_exit_code(monkeypatch, capsys):
     def refuse(*args):
         raise ConnectionRefusedError("connection refused")
 
-    for name in ("fetch", "inspect_tls", "lookup_txt"):
+    for name in ("fetch", "inspect_tls", "accepts_tls_version", "lookup_txt"):
         monkeypatch.setattr(fetch, name, refuse)
     assert cli.main(["example.com", "--format", "sarif"]) == 2
     run = json.loads(capsys.readouterr().out)["runs"][0]

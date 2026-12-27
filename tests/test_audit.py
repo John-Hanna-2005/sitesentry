@@ -21,6 +21,7 @@ def healthy_site(monkeypatch):
     zone = {"example.com": ["v=spf1 -all"], "_dmarc.example.com": ["v=DMARC1; p=reject"]}
     monkeypatch.setattr(fetch, "fetch", lambda url: secure)
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
+    monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", zone.__getitem__)
 
 

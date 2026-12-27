@@ -49,6 +49,7 @@ def test_hostile_headers_stay_text(monkeypatch, capsys):
     response = Response(f"http://example.com/{HOSTILE}", 200, headers)
     monkeypatch.setattr(fetch, "fetch", lambda url: response)
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
+    monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
     assert cli.main(["example.com", "--format", "html"]) == 1
     source = capsys.readouterr().out
@@ -105,7 +106,7 @@ def test_cli_writes_the_report_to_a_file(monkeypatch, tmp_path):
     def refuse(*args):
         raise ConnectionRefusedError("connection refused")
 
-    for name in ("fetch", "inspect_tls", "lookup_txt"):
+    for name in ("fetch", "inspect_tls", "accepts_tls_version", "lookup_txt"):
         monkeypatch.setattr(fetch, name, refuse)
     path = tmp_path / "report.html"
     assert cli.main(["example.com", "--format", "html", "--output", str(path)]) == 2
