@@ -1,0 +1,31 @@
+name: Open pull request
+
+# Opens a pull request when a work branch is first pushed. The title and
+# description come from the commit messages.
+on:
+  push:
+    branches: ["feat/**", "fix/**", "docs/**"]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Open a pull request if there isn't one
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          count=$(gh pr list --head "$BRANCH" --state open --json number --jq length)
+          if [ "$count" -eq 0 ]; then
+            title=$(git log --reverse --format=%s origin/main..HEAD | head -n 1)
+            git log --reverse --format='### %s%n%n%b' origin/main..HEAD > "$RUNNER_TEMP/body.md"
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+          fi
