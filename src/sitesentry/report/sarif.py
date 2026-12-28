@@ -24,7 +24,9 @@ SECURITY_SEVERITY = {Severity.HIGH: "8.0", Severity.MEDIUM: "5.0", Severity.LOW:
 # such as cookie names.
 RULES = {
     "COOKIE-HTTPONLY": "Session cookie is missing HttpOnly",
+    "COOKIE-PREFIX": "Cookie breaks the rules for its name prefix",
     "COOKIE-SAMESITE": "Cookie does not set SameSite",
+    "COOKIE-SAMESITE-NONE": "Cookie sets SameSite=None without Secure",
     "COOKIE-SECURE": "Cookie is missing Secure",
     "DNS-DKIM-INVALID": "DKIM record is invalid",
     "DNS-DKIM-MISSING": "No DKIM record for the selector",

@@ -12,7 +12,7 @@ SiteSentry is passive. It makes two ordinary page requests, three TLS handshakes
 | --- | --- |
 | TLS | Certificate validity and expiry, [TLS 1.0 and 1.1](#old-tls-versions), HTTP to HTTPS redirect |
 | Headers | HSTS, Content-Security-Policy, framing, MIME sniffing, Referrer-Policy, server version |
-| Cookies | Secure, HttpOnly on session cookies, SameSite |
+| Cookies | Secure, HttpOnly on session cookies, SameSite, [name prefixes and `SameSite=None`](#cookies) |
 | Email DNS | SPF, including its [10-lookup limit](#spf), DMARC, and [DKIM](#dkim) for selectors you name |
 
 ## Install and run
@@ -37,6 +37,18 @@ Options:
 - `--dkim-selector google` checks the [DKIM](#dkim) key for that selector. Repeat it to check more.
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
+
+## Cookies
+
+Some cookies are dropped by the browser because their attributes contradict each other. SiteSentry reports these as medium severity:
+
+| Cookie | Needs |
+| --- | --- |
+| Name starts with `__Host-` | `Secure`, `Path=/` and no `Domain` |
+| Name starts with `__Secure-` | `Secure` |
+| Sets `SameSite=None` | `Secure` |
+
+Prefixes are matched without regard to case, as [the cookie specification draft](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/) has browsers do. A cookie with no name whose value starts with either prefix is reported too, whatever its attributes, because browsers reject it. A cookie without `Secure` is also reported as missing it, because not every client enforces these rules.
 
 ## Old TLS versions
 
@@ -107,6 +119,7 @@ If one rule has findings of different severities, its score is the highest of th
 - Only the home page is checked, so headers set on other routes are missed.
 - The HTML report shows one run. It can quote response header values, redirect URLs and cookie names, so look it over before sharing it.
 - Session cookies are recognized by name.
+- Only cookies set by the final response are checked, not ones set during redirects. Cookies that browsers reject for being `Secure` or prefixed but sent over plain HTTP aren't reported as rejected.
 - Some servers turn an old TLS version down by closing the connection or with a general `handshake_failure` alert. Those can't be told apart from other failures, so they show as not tested.
 - The old version handshakes can only use ciphers the local OpenSSL has, and only reach the server that answers this connection, not every server behind the name. SSL 3.0 and earlier aren't checked.
 - A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.

@@ -90,6 +90,77 @@ def test_each_set_cookie_header_is_checked():
     assert [f.title for f in findings] == ["Cookie 'theme' is missing Secure"]
 
 
+def cookie_findings(raw, rule_id):
+    return [f for f in cookies.check(response(("set-cookie", raw))) if f.rule_id == rule_id]
+
+
+@pytest.mark.parametrize(
+    ("raw", "fix"),
+    [
+        ("__Secure-id=1", "add Secure"),
+        ("__secure-id=1; Path=/", "add Secure"),
+        ("__Host-id=1; Path=/", "add Secure"),
+        ("__Host-id=1; Secure", "set Path=/"),
+        ("__Host-id=1; Secure; Path=/app", "set Path=/"),
+        ("__Host-id=1; Secure; Path=/; Path=", "set Path=/"),
+        ("__Host-id=1; Secure; Path=/; Domain=example.com", "remove Domain"),
+        ("__HOST-id=1; Domain=example.com", "add Secure, set Path=/, remove Domain"),
+    ],
+)
+def test_broken_cookie_prefix(raw, fix):
+    (finding,) = cookie_findings(raw, "COOKIE-PREFIX")
+    assert finding.severity == Severity.MEDIUM
+    assert finding.fix == f"To keep the prefix, {fix}."
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "__Host-id=1; Secure; Path=/",
+        "__Host-id=1; secure; path=/; Domain=",
+        "__Secure-id=1; Secure; Domain=example.com; Path=/app",
+        "my__Host-id=1",
+        "__Host=1",
+        "a=__Host-value",
+        "nameless-value",
+    ],
+)
+def test_cookie_prefix_not_broken(raw):
+    assert cookie_findings(raw, "COOKIE-PREFIX") == []
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "__Host-s3cret",
+        "=__host-s3cret; Secure; Path=/",
+        "__Secure-s3cret; Secure",
+        "= __Secure-s3cret",
+    ],
+)
+def test_nameless_cookie_posing_as_prefixed(raw):
+    (finding,) = cookie_findings(raw, "COOKIE-PREFIX")
+    assert finding.fix.startswith("Give the cookie a name")
+    assert "s3cret" not in repr(finding)
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["a=1; SameSite=None", "a=1; samesite=NONE", "a=1; SameSite=Lax; SameSite=None"],
+)
+def test_samesite_none_without_secure(raw):
+    (finding,) = cookie_findings(raw, "COOKIE-SAMESITE-NONE")
+    assert finding.severity == Severity.MEDIUM
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["a=1; SameSite=None; Secure", "a=1; SameSite=Lax", "a=1; SameSite=None; SameSite=Lax", "a=1"],
+)
+def test_samesite_none_not_reported(raw):
+    assert cookie_findings(raw, "COOKIE-SAMESITE-NONE") == []
+
+
 @pytest.mark.parametrize(
     ("days", "severity"), [(90, None), (14, None), (10, Severity.MEDIUM), (1, Severity.HIGH)]
 )
