@@ -1,8 +1,9 @@
 name: CI
 
+# Runs on every push, because pull requests opened by a workflow don't trigger
+# the pull_request event.
 on:
   push:
-    branches: [main]
   pull_request:
 
 permissions:
