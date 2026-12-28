@@ -48,7 +48,7 @@ Some cookies are dropped by the browser because their attributes contradict each
 | Name starts with `__Secure-` | `Secure` |
 | Sets `SameSite=None` | `Secure` |
 
-Prefixes are matched without regard to case, as [the cookie specification draft](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/) has browsers do. A cookie without `Secure` is also reported as missing it, because not every client enforces these rules.
+Prefixes are matched without regard to case, as [the cookie specification draft](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/) has browsers do. A cookie with no name whose value starts with either prefix is reported too, whatever its attributes, because browsers reject it. A cookie without `Secure` is also reported as missing it, because not every client enforces these rules.
 
 ## Old TLS versions
 

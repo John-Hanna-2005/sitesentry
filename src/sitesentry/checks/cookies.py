@@ -15,10 +15,10 @@ def check(response: Response) -> list[Finding]:
     findings = []
     for raw in response.get_all("set-cookie"):
         pair, *rest = raw.split(";")
-        name, separator, _ = pair.partition("=")
+        name, separator, value = pair.partition("=")
         # Without "=" the whole pair is the value of a cookie with no name
         # (RFC 6265bis, section 5.6), so it must not be reported as the name.
-        name = name.strip() if separator else ""
+        name, value = (name.strip(), value.strip()) if separator else ("", name.strip())
         attributes = {
             key.strip().lower(): value.strip().lower()
             for key, _, value in (part.partition("=") for part in rest)
@@ -65,13 +65,37 @@ def check(response: Response) -> list[Finding]:
                     "don't need the cookie.",
                 )
             )
-        findings.extend(_check_prefix(name, attributes))
+        findings.extend(_check_prefix(name, attributes) if name else _check_nameless(value))
     return findings
+
+
+def _prefix_of(text: str) -> str | None:
+    return next((p for p in PREFIXES if text.lower().startswith(p.lower())), None)
+
+
+def _check_nameless(value: str) -> list[Finding]:
+    """A cookie with no name is sent as its bare value, so it could pose as a prefixed one.
+
+    Browsers reject it whatever its attributes are. Only the prefix is reported,
+    because the rest is a cookie value.
+    """
+    prefix = _prefix_of(value)
+    if prefix is None:
+        return []
+    return [
+        Finding(
+            "COOKIE-PREFIX",
+            Severity.MEDIUM,
+            f"A cookie with no name has a value starting with {prefix}",
+            "Browsers that enforce name prefixes reject the cookie, so it is never stored.",
+            "Give the cookie a name, with = between the name and the value.",
+        )
+    ]
 
 
 def _check_prefix(name: str, attributes: dict[str, str]) -> list[Finding]:
     """A name prefix is a promise about the attributes, which browsers enforce."""
-    prefix = next((p for p in PREFIXES if name.lower().startswith(p.lower())), None)
+    prefix = _prefix_of(name)
     if prefix is None:
         return []
     problems = []

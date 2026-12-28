@@ -121,12 +121,27 @@ def test_broken_cookie_prefix(raw, fix):
         "__Secure-id=1; Secure; Domain=example.com; Path=/app",
         "my__Host-id=1",
         "__Host=1",
-        # A cookie with no name: all of this is its value.
-        "__Host-value",
+        "a=__Host-value",
+        "nameless-value",
     ],
 )
 def test_cookie_prefix_not_broken(raw):
     assert cookie_findings(raw, "COOKIE-PREFIX") == []
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        "__Host-s3cret",
+        "=__host-s3cret; Secure; Path=/",
+        "__Secure-s3cret; Secure",
+        "= __Secure-s3cret",
+    ],
+)
+def test_nameless_cookie_posing_as_prefixed(raw):
+    (finding,) = cookie_findings(raw, "COOKIE-PREFIX")
+    assert finding.fix.startswith("Give the cookie a name")
+    assert "s3cret" not in repr(finding)
 
 
 @pytest.mark.parametrize(
