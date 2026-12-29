@@ -99,6 +99,13 @@ def test_base_href_applies_to_relative_addresses():
     assert "http://a.test/app.js" in result["ACTIVE"][1]
 
 
+def test_an_oversized_base_is_not_used():
+    html = f'<base href="http://a.test/{"d/" * 2000}"><img src="x.png">'
+    findings, errors, _ = check(page(html))
+    assert findings == []
+    assert "<base href> is too long" in errors[0]
+
+
 def test_addresses_are_trimmed_and_counted_once():
     html = '<img src="http://user:pw@a.test/i?token=secret#frag">' * 2
     html += "".join(f'<img src="http://a.test/{n}">' for n in range(6))

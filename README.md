@@ -62,7 +62,7 @@ SiteSentry reads up to 2 MiB of the home page it gets over HTTPS and looks for `
 
 Relative addresses are resolved against `<base href>`. If the response's Content-Security-Policy has `upgrade-insecure-requests`, both kinds are reported as info. Each finding lists up to five addresses, without credentials, query strings or fragments.
 
-The audit is reported as incomplete if the page is over 2 MiB, can't be read in full or in time, is sent compressed, or comes with a status other than 2xx. What was read is still checked, except for a compressed page. If the page isn't HTML, or HTTPS redirects to HTTP, the report says mixed content wasn't checked.
+The audit is reported as incomplete if the page is over 2 MiB, can't be read in full or in time, is sent compressed, has a `<base href>` over 2048 characters, or comes with a status other than 2xx. What was read is still checked, except for a compressed page. If the page isn't HTML, or HTTPS redirects to HTTP, the report says mixed content wasn't checked.
 
 ## Old TLS versions
 
