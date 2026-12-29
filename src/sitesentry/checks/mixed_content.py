@@ -4,6 +4,7 @@ The page is only parsed. Nothing it refers to is requested.
 """
 
 import codecs
+import re
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
@@ -35,6 +36,8 @@ SCRIPT_TYPES = {
 # Tags that look like markup inside these are only text.
 # noscript is among them because browsers that run scripts skip its contents.
 TEXT_ONLY = {"iframe", "noembed", "noframes", "noscript", "textarea", "title", "xmp"}
+# The next address in a srcset, after any spaces and commas.
+SRCSET_ADDRESS = re.compile(r"[ \t\r\n\f,]*([^ \t\r\n\f]+)")
 EXAMPLES = 5
 MAX_URL = 200
 
@@ -230,15 +233,19 @@ class _Resources(HTMLParser):
 
 
 def _srcset_addresses(srcset: str) -> list[str]:
-    """Split a srcset. A comma can be part of an address, so splitting on it isn't enough."""
+    """Split a srcset. A comma can be part of an address, so splitting on it isn't enough.
+
+    Moves along the string instead of cutting it, which would take quadratic time.
+    """
     addresses = []
-    rest = srcset
-    while rest := rest.lstrip(" \t\r\n\f,"):
-        address = rest.split(maxsplit=1)[0]
-        rest = rest[len(address) :]
+    position = 0
+    while match := SRCSET_ADDRESS.match(srcset, position):
+        address = match[1]
+        position = match.end()
         if address.endswith(","):
             address = address.rstrip(",")
         else:
-            rest = rest.partition(",")[2]
+            comma = srcset.find(",", position)
+            position = len(srcset) if comma < 0 else comma + 1
         addresses.append(address)
     return addresses
