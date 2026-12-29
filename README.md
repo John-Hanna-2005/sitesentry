@@ -131,7 +131,7 @@ If one rule has findings of different severities, its score is the highest of th
 ## Limitations
 
 - Only the home page is checked, so headers set on other routes, and mixed content on other pages, are missed.
-- Mixed content is found in the HTML as sent. Anything added by scripts, loaded by CSS (`url()`, `@import`, fonts) or by another framed page is missed, as are audio, video, `<object>`, `<embed>`, preloads and forms that submit over HTTP. `upgrade-insecure-requests` in a `<meta>` tag isn't taken into account.
+- Mixed content is found in the HTML as sent. Anything added by scripts, loaded by CSS (`url()`, `@import`, fonts) or by another framed page is missed, as are `<noscript>` contents, audio, video, `<object>`, `<embed>`, preloads and forms that submit over HTTP. `upgrade-insecure-requests` in a `<meta>` tag isn't taken into account.
 - The HTML report shows one run. It can quote response header values, redirect URLs, cookie names and resource addresses, so look it over before sharing it.
 - Session cookies are recognized by name.
 - Only cookies set by the final response are checked, not ones set during redirects. Cookies that browsers reject for being `Secure` or prefixed but sent over plain HTTP aren't reported as rejected.
