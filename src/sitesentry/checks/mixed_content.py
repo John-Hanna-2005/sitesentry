@@ -22,7 +22,8 @@ SCRIPT_TYPES = {
     "application/ecmascript",
 }
 # Tags that look like markup inside these are only text.
-TEXT_ONLY = {"textarea", "title"}
+# noscript is among them because browsers that run scripts skip its contents.
+TEXT_ONLY = {"iframe", "noembed", "noframes", "noscript", "textarea", "title", "xmp"}
 EXAMPLES = 5
 MAX_URL = 200
 
@@ -171,7 +172,8 @@ class _Resources(HTMLParser):
             self._add(self.active, src)
         elif tag == "link" and "stylesheet" in attributes.get("rel", "").lower().split():
             self._add(self.active, attributes.get("href"))
-        elif tag in {"iframe", "frame"}:
+        elif tag in {"iframe", "frame"} and not (tag == "iframe" and "srcdoc" in attributes):
+            # srcdoc takes the place of src in an iframe.
             self._add(self.active, src)
         elif tag in {"img", "image"}:
             self._add(self.passive, src)
