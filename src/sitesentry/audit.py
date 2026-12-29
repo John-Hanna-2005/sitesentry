@@ -6,7 +6,7 @@ from functools import partial
 from urllib.parse import urlsplit
 
 from sitesentry import fetch
-from sitesentry.checks import cookies, dkim, email_dns, headers, tls
+from sitesentry.checks import cookies, dkim, email_dns, headers, mixed_content, tls
 from sitesentry.models import Audit
 
 OLD_TLS_VERSIONS = {"1.0": ssl.TLSVersion.TLSv1, "1.1": ssl.TLSVersion.TLSv1_1}
@@ -38,8 +38,12 @@ def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[s
     audit = Audit(target=host)
 
     def https_checks():
-        response = fetch.fetch(f"https://{host}/")
-        return [*headers.check(response), *cookies.check(response)]
+        response = fetch.fetch(f"https://{host}/", read_body=True)
+        return [
+            *headers.check(response),
+            *cookies.check(response),
+            *mixed_content.check(response, audit.errors, audit.notes),
+        ]
 
     steps = {
         "TLS": lambda: tls.check(fetch.inspect_tls(host)),

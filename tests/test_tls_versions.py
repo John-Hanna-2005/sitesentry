@@ -139,7 +139,7 @@ def test_finding():
 
 @pytest.fixture
 def quiet_site(monkeypatch):
-    monkeypatch.setattr(fetch, "fetch", lambda url: Response("https://example.com/", 200))
+    monkeypatch.setattr(fetch, "fetch", lambda url, **_: Response("https://example.com/", 200))
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
     monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
 

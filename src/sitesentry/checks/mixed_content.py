@@ -1,0 +1,231 @@
+"""Scripts, styles, frames and images that an HTTPS page loads over plain HTTP.
+
+The page is only parsed. Nothing it refers to is requested.
+"""
+
+import codecs
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlsplit, urlunsplit
+
+from sitesentry.checks.headers import parse_csp
+from sitesentry.models import Finding, Response, Severity
+
+HTML_TYPES = {"text/html", "application/xhtml+xml"}
+# A script with any other type is a block of data, so its src is never loaded.
+SCRIPT_TYPES = {
+    "",
+    "module",
+    "text/javascript",
+    "application/javascript",
+    "application/x-javascript",
+    "text/ecmascript",
+    "application/ecmascript",
+}
+# Tags that look like markup inside these are only text.
+TEXT_ONLY = {"textarea", "title"}
+EXAMPLES = 5
+MAX_URL = 200
+
+
+def check(response: Response, errors: list[str], notes: list[str]) -> list[Finding]:
+    """Appends to `errors` if the page couldn't be checked in full."""
+    if not response.url.startswith("https://"):
+        notes.append("Mixed content wasn't checked: the HTTPS request ended at an http:// address.")
+        return []
+    if not 200 <= response.status < 300:
+        errors.append(
+            f"Mixed content: the request returned status {response.status}, "
+            "so the home page may not have been checked"
+        )
+    media_type, charset = _content_type(response)
+    if media_type and media_type not in HTML_TYPES:
+        notes.append("Mixed content wasn't checked: the home page isn't HTML.")
+        return []
+    encoding = (response.get("content-encoding") or "identity").strip().lower()
+    if encoding != "identity":
+        errors.append("Mixed content: the page was sent compressed, so it wasn't read")
+        return []
+    if response.body_error:
+        errors.append(f"Mixed content: {response.body_error}")
+
+    parser = _Resources(response.url)
+    try:
+        # Not closed: that would treat a tag cut off at the end as text.
+        parser.feed(_decode(response.body, charset))
+    except (AssertionError, ValueError) as error:
+        errors.append(f"Mixed content: the HTML could not be parsed: {error}")
+
+    upgraded = any(
+        "upgrade-insecure-requests" in parse_csp(policy)
+        for value in response.get_all("content-security-policy")
+        for policy in value.split(",")
+    )
+    findings = []
+    if parser.active:
+        findings.append(
+            _finding(
+                "CONTENT-MIXED-ACTIVE",
+                Severity.MEDIUM,
+                "Page loads scripts, styles or frames over HTTP",
+                parser.active,
+                "Browsers block these, so parts of the page may not work.",
+                upgraded,
+            )
+        )
+    if parser.passive:
+        findings.append(
+            _finding(
+                "CONTENT-MIXED-PASSIVE",
+                Severity.LOW,
+                "Page loads images over HTTP",
+                parser.passive,
+                "Browsers upgrade or block these, and one that doesn't would let "
+                "the network replace them.",
+                upgraded,
+            )
+        )
+    return findings
+
+
+def _finding(
+    rule_id: str,
+    severity: Severity,
+    title: str,
+    urls: dict[str, None],
+    effect: str,
+    upgraded: bool,
+) -> Finding:
+    if upgraded:
+        severity = Severity.INFO
+        effect = "The CSP's upgrade-insecure-requests makes browsers ask for them over HTTPS."
+    shown = ", ".join(list(urls)[:EXAMPLES])
+    if len(urls) > EXAMPLES:
+        shown += f" and {len(urls) - EXAMPLES} more"
+    return Finding(
+        rule_id,
+        severity,
+        title,
+        f"{effect} Found: {shown}",
+        "Change these addresses to https://, or host the files on your own site.",
+    )
+
+
+def _content_type(response: Response) -> tuple[str, str | None]:
+    media_type, *parameters = (response.get_all("content-type") or [""])[-1].split(";")
+    charset = None
+    for parameter in parameters:
+        key, _, value = parameter.partition("=")
+        if key.strip().lower() == "charset":
+            charset = value.strip().strip("\"'")
+    return media_type.strip().lower(), charset
+
+
+def _decode(body: bytes, charset: str | None) -> str:
+    # A byte order mark wins over the header, as it does in browsers.
+    if body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        charset = "utf-16"
+    elif body.startswith(codecs.BOM_UTF8):
+        charset = "utf-8-sig"
+    try:
+        return body.decode(charset or "utf-8", "replace")
+    except (LookupError, ValueError):
+        return body.decode("utf-8", "replace")
+
+
+class _Resources(HTMLParser):
+    """Collects the http:// addresses a browser would load for this page."""
+
+    def __init__(self, page_url: str):
+        super().__init__()
+        self.page_url = page_url
+        self.base = page_url
+        self.base_seen = False
+        # Dicts, to drop repeats and keep the page's order.
+        self.active: dict[str, None] = {}
+        self.passive: dict[str, None] = {}
+        self.templates = 0
+        self.pictures = 0
+        self.text_only: str | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if self.text_only:
+            return
+        attributes: dict[str, str] = {}
+        for name, value in attrs:
+            # As browsers do, keep the first copy of an attribute.
+            attributes.setdefault(name, value or "")
+        if tag in TEXT_ONLY:
+            self.text_only = tag
+        elif tag == "template":
+            self.templates += 1
+        # A template's contents aren't loaded.
+        if self.templates:
+            return
+        src = attributes.get("src")
+        if tag == "picture":
+            self.pictures += 1
+        elif tag == "base" and "href" in attributes and not self.base_seen:
+            self.base_seen = True
+            self.base = self._resolve(attributes["href"]) or self.page_url
+        elif tag == "script" and attributes.get("type", "").strip().lower() in SCRIPT_TYPES:
+            self._add(self.active, src)
+        elif tag == "link" and "stylesheet" in attributes.get("rel", "").lower().split():
+            self._add(self.active, attributes.get("href"))
+        elif tag in {"iframe", "frame"}:
+            self._add(self.active, src)
+        elif tag in {"img", "image"}:
+            self._add(self.passive, src)
+            self._add_srcset(attributes.get("srcset", ""))
+        elif tag == "source" and self.pictures:
+            self._add_srcset(attributes.get("srcset", ""))
+        elif tag == "input" and attributes.get("type", "").lower() == "image":
+            self._add(self.passive, src)
+        elif tag == "video":
+            self._add(self.passive, attributes.get("poster"))
+
+    def handle_endtag(self, tag):
+        if tag == self.text_only:
+            self.text_only = None
+        elif self.text_only:
+            return
+        elif tag == "template" and self.templates:
+            self.templates -= 1
+        elif tag == "picture" and self.pictures and not self.templates:
+            self.pictures -= 1
+
+    def _resolve(self, address: str) -> str | None:
+        try:
+            return urljoin(self.base, address.strip(" \t\r\n\f"))
+        except ValueError:
+            # Not a valid URL, so a browser wouldn't load it either.
+            return None
+
+    def _add(self, found: dict[str, None], address: str | None):
+        if not address or not (url := self._resolve(address)):
+            return
+        parts = urlsplit(url)
+        if parts.scheme != "http" or not parts.netloc:
+            return
+        # Credentials, queries and fragments can hold secrets, and reports get shared.
+        host = parts.netloc.rpartition("@")[2]
+        shown = urlunsplit(("http", host, parts.path, "", ""))
+        found[shown if len(shown) <= MAX_URL else f"{shown[:MAX_URL]}..."] = None
+
+    def _add_srcset(self, srcset: str):
+        for address in _srcset_addresses(srcset):
+            self._add(self.passive, address)
+
+
+def _srcset_addresses(srcset: str) -> list[str]:
+    """Split a srcset. A comma can be part of an address, so splitting on it isn't enough."""
+    addresses = []
+    rest = srcset
+    while rest := rest.lstrip(" \t\r\n\f,"):
+        address = rest.split(maxsplit=1)[0]
+        rest = rest[len(address) :]
+        if address.endswith(","):
+            address = address.rstrip(",")
+        else:
+            rest = rest.partition(",")[2]
+        addresses.append(address)
+    return addresses

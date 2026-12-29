@@ -6,7 +6,7 @@ from sitesentry.models import Response, TlsInfo
 
 @pytest.fixture
 def unreachable_site(monkeypatch):
-    def refuse(*args):
+    def refuse(*args, **kwargs):
         raise ConnectionRefusedError("connection refused")
 
     for name in ("fetch", "inspect_tls", "accepts_tls_version", "lookup_txt"):
@@ -16,7 +16,7 @@ def unreachable_site(monkeypatch):
 @pytest.fixture
 def bare_site(monkeypatch):
     """Every check finishes, and several find something."""
-    monkeypatch.setattr(fetch, "fetch", lambda url: Response("http://example.com/", 200))
+    monkeypatch.setattr(fetch, "fetch", lambda url, **_: Response("http://example.com/", 200))
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
     monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
@@ -45,7 +45,7 @@ def test_nameless_cookie_value_is_not_reported(monkeypatch, capsys, report_forma
     # With no "=", browsers read the whole string as the value of an unnamed cookie.
     headers = (("set-cookie", "s3cretvalue; Path=/"),)
     response = Response("https://example.com/", 200, headers)
-    monkeypatch.setattr(fetch, "fetch", lambda url: response)
+    monkeypatch.setattr(fetch, "fetch", lambda url, **_: response)
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
     monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
