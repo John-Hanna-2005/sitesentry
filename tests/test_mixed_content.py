@@ -126,6 +126,9 @@ def test_upgrade_insecure_requests_lowers_severity():
     [
         ('<img src="http://a.test/x">'.encode("utf-16"), "text/html"),
         (b'<img src="http://a.test/x">', "text/html; charset=no-such-thing"),
+        (b'<img src="http://a.test/x">', "text/html; charset=punycode"),
+        (b'<img src="http://a.test/x">', "text/html; charset=cp037"),
+        ('<img src="http://a.test/x">'.encode("utf-16-le"), "text/html; charset=UTF-16"),
         (b'<img alt="\xe9" src="http://a.test/x">', 'TEXT/HTML; charset="iso-8859-1"'),
     ],
 )
