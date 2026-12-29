@@ -40,6 +40,8 @@ TEXT_ONLY = {"iframe", "noembed", "noframes", "noscript", "textarea", "title", "
 SRCSET_ADDRESS = re.compile(r"[ \t\r\n\f,]*([^ \t\r\n\f]+)")
 EXAMPLES = 5
 MAX_URL = 200
+# Every relative address is joined to the base, so a huge one would take forever.
+MAX_BASE = 2048
 
 
 def check(response: Response, errors: list[str], notes: list[str]) -> list[Finding]:
@@ -69,6 +71,11 @@ def check(response: Response, errors: list[str], notes: list[str]) -> list[Findi
         parser.feed(_decode(response.body, charset))
     except (AssertionError, ValueError) as error:
         errors.append(f"Mixed content: the HTML could not be parsed: {error}")
+
+    if parser.long_base:
+        errors.append(
+            "Mixed content: the <base href> is too long, so relative addresses weren't checked"
+        )
 
     upgraded = any(
         "upgrade-insecure-requests" in parse_csp(policy)
@@ -152,8 +159,10 @@ class _Resources(HTMLParser):
 
     def __init__(self, page_url: str):
         super().__init__()
-        self.page_url = page_url
-        self.base = page_url
+        # A relative address keeps the page's https, so the path doesn't matter here.
+        self.page_url = page_url if len(page_url) <= MAX_BASE else "https://long.invalid/"
+        self.base = self.page_url
+        self.long_base = False
         self.base_seen = False
         # Dicts, to drop repeats and keep the page's order.
         self.active: dict[str, None] = {}
@@ -181,7 +190,11 @@ class _Resources(HTMLParser):
             self.pictures += 1
         elif tag == "base" and "href" in attributes and not self.base_seen:
             self.base_seen = True
-            self.base = self._resolve(attributes["href"]) or self.page_url
+            base = self._resolve(attributes["href"]) or self.page_url
+            if len(base) > MAX_BASE:
+                self.long_base = True
+            else:
+                self.base = base
         elif tag == "script" and attributes.get("type", "").strip().lower() in SCRIPT_TYPES:
             self._add(self.active, src)
         elif tag == "link" and "stylesheet" in attributes.get("rel", "").lower().split():
