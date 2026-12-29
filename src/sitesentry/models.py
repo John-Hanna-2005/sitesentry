@@ -32,6 +32,9 @@ class Response:
     url: str
     status: int
     headers: tuple[tuple[str, str], ...] = ()
+    # Empty unless the fetch asked for it. `body_error` is set if it's incomplete.
+    body: bytes = b""
+    body_error: str | None = None
 
     def get_all(self, name: str) -> list[str]:
         return [value for key, value in self.headers if key == name.lower()]

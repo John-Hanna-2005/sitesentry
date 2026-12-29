@@ -13,6 +13,7 @@ SiteSentry is passive. It makes two ordinary page requests, three TLS handshakes
 | TLS | Certificate validity and expiry, [TLS 1.0 and 1.1](#old-tls-versions), HTTP to HTTPS redirect |
 | Headers | HSTS, Content-Security-Policy, framing, MIME sniffing, Referrer-Policy, server version |
 | Cookies | Secure, HttpOnly on session cookies, SameSite, [name prefixes and `SameSite=None`](#cookies) |
+| Page | [Mixed content](#mixed-content): scripts, styles, frames and images loaded over HTTP |
 | Email DNS | SPF, including its [10-lookup limit](#spf), DMARC, and [DKIM](#dkim) for selectors you name |
 
 ## Install and run
@@ -49,6 +50,19 @@ Some cookies are dropped by the browser because their attributes contradict each
 | Sets `SameSite=None` | `Secure` |
 
 Prefixes are matched without regard to case, as [the cookie specification draft](https://datatracker.ietf.org/doc/draft-ietf-httpbis-rfc6265bis/) has browsers do. A cookie with no name whose value starts with either prefix is reported too, whatever its attributes, because browsers reject it. A cookie without `Secure` is also reported as missing it, because not every client enforces these rules.
+
+## Mixed content
+
+SiteSentry reads up to 2 MiB of the home page it gets over HTTPS and looks for `http://` addresses the browser would load. Nothing it finds is requested.
+
+| Kind | Looks at | Severity |
+| --- | --- | --- |
+| Active | `<script src>`, `<link rel="stylesheet">`, `<iframe>`, `<frame>` | medium |
+| Passive | `<img src>` and `srcset`, `<source srcset>` in `<picture>`, image buttons, video posters | low |
+
+Relative addresses are resolved against `<base href>`. If the response's Content-Security-Policy has `upgrade-insecure-requests`, both kinds are reported as info. Each finding lists up to five addresses, without credentials, query strings or fragments.
+
+The audit is reported as incomplete if the page is over 2 MiB, can't be read in full or in time, is sent compressed, or comes with a status other than 2xx. What was read is still checked, except for a compressed page. If the page isn't HTML, or HTTPS redirects to HTTP, the report says mixed content wasn't checked.
 
 ## Old TLS versions
 
@@ -116,8 +130,9 @@ If one rule has findings of different severities, its score is the highest of th
 
 ## Limitations
 
-- Only the home page is checked, so headers set on other routes are missed.
-- The HTML report shows one run. It can quote response header values, redirect URLs and cookie names, so look it over before sharing it.
+- Only the home page is checked, so headers set on other routes, and mixed content on other pages, are missed.
+- Mixed content is found in the HTML as sent. Anything added by scripts, loaded by CSS (`url()`, `@import`, fonts) or by another framed page is missed, as are audio, video, `<object>`, `<embed>`, preloads and forms that submit over HTTP. `upgrade-insecure-requests` in a `<meta>` tag isn't taken into account.
+- The HTML report shows one run. It can quote response header values, redirect URLs, cookie names and resource addresses, so look it over before sharing it.
 - Session cookies are recognized by name.
 - Only cookies set by the final response are checked, not ones set during redirects. Cookies that browsers reject for being `Secure` or prefixed but sent over plain HTTP aren't reported as rejected.
 - Some servers turn an old TLS version down by closing the connection or with a general `handshake_failure` alert. Those can't be told apart from other failures, so they show as not tested.

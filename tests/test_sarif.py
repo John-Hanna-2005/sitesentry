@@ -95,12 +95,12 @@ def test_incomplete_audit_is_not_a_success():
 
 def test_every_rule_in_the_checks_is_described():
     source = "".join(p.read_text() for p in Path(cookies.__file__).parent.glob("*.py"))
-    used = set(re.findall(r'"((?:COOKIE|DNS|HDR|TLS)-[A-Z-]+)"', source))
+    used = set(re.findall(r'"((?:CONTENT|COOKIE|DNS|HDR|TLS)-[A-Z-]+)"', source))
     assert used == set(sarif.RULES)
 
 
 def test_cli_writes_sarif_and_keeps_exit_code(monkeypatch, capsys):
-    def refuse(*args):
+    def refuse(*args, **kwargs):
         raise ConnectionRefusedError("connection refused")
 
     for name in ("fetch", "inspect_tls", "accepts_tls_version", "lookup_txt"):

@@ -159,7 +159,7 @@ def site(monkeypatch):
             raise value
         return value
 
-    monkeypatch.setattr(fetch, "fetch", lambda url: secure)
+    monkeypatch.setattr(fetch, "fetch", lambda url, **_: secure)
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
     monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lookup)

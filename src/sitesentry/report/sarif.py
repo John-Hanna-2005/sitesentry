@@ -23,6 +23,8 @@ SECURITY_SEVERITY = {Severity.HIGH: "8.0", Severity.MEDIUM: "5.0", Severity.LOW:
 # A rule describes every finding with its ID, so these leave out specifics
 # such as cookie names.
 RULES = {
+    "CONTENT-MIXED-ACTIVE": "Page loads scripts, styles or frames over HTTP",
+    "CONTENT-MIXED-PASSIVE": "Page loads images over HTTP",
     "COOKIE-HTTPONLY": "Session cookie is missing HttpOnly",
     "COOKIE-PREFIX": "Cookie breaks the rules for its name prefix",
     "COOKIE-SAMESITE": "Cookie does not set SameSite",

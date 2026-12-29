@@ -47,7 +47,7 @@ def test_hostile_headers_stay_text(monkeypatch, capsys):
         ("set-cookie", "<iframe>=secret-value"),
     )
     response = Response(f"http://example.com/{HOSTILE}", 200, headers)
-    monkeypatch.setattr(fetch, "fetch", lambda url: response)
+    monkeypatch.setattr(fetch, "fetch", lambda url, **_: response)
     monkeypatch.setattr(fetch, "inspect_tls", lambda host: TlsInfo())
     monkeypatch.setattr(fetch, "accepts_tls_version", lambda host, version: False)
     monkeypatch.setattr(fetch, "lookup_txt", lambda name: [])
@@ -103,7 +103,7 @@ def test_incomplete_audit_never_reads_as_a_pass():
 
 
 def test_cli_writes_the_report_to_a_file(monkeypatch, tmp_path):
-    def refuse(*args):
+    def refuse(*args, **kwargs):
         raise ConnectionRefusedError("connection refused")
 
     for name in ("fetch", "inspect_tls", "accepts_tls_version", "lookup_txt"):
