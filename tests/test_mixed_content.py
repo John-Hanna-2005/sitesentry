@@ -1,5 +1,6 @@
 import socket
 import threading
+import time
 
 import pytest
 
@@ -84,6 +85,13 @@ def test_passive_content(tag):
 )
 def test_nothing_mixed(html):
     assert found(html) == {}
+
+
+def test_a_huge_srcset_is_split_quickly():
+    srcset = "x 1x," * 400_000 + "http://a.test/x"
+    started = time.process_time()
+    assert "http://a.test/x" in found(f'<img srcset="{srcset}">')["PASSIVE"][1]
+    assert time.process_time() - started < 5
 
 
 def test_base_href_applies_to_relative_addresses():
