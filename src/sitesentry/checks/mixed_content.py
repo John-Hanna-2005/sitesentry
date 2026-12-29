@@ -143,15 +143,18 @@ def _content_type(response: Response) -> tuple[str, str | None]:
 
 
 def _decode(body: bytes, charset: str | None) -> str:
+    # The site picks the charset, and some of Python's codecs are very slow or
+    # hide markup. Apart from UTF-16, the ones web pages use keep ASCII as it
+    # is, so reading them as UTF-8 finds the same tags.
     # A byte order mark wins over the header, as it does in browsers.
     if body.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        charset = "utf-16"
-    elif body.startswith(codecs.BOM_UTF8):
-        charset = "utf-8-sig"
-    try:
-        return body.decode(charset or "utf-8", "replace")
-    except (LookupError, ValueError):
-        return body.decode("utf-8", "replace")
+        return body.decode("utf-16", "replace")
+    if not body.startswith(codecs.BOM_UTF8):
+        label = (charset or "").lower()
+        if label in {"utf-16", "utf-16le", "utf-16be"}:
+            # Browsers take plain "utf-16" as little-endian.
+            return body.decode("utf-16-be" if label == "utf-16be" else "utf-16-le", "replace")
+    return body.decode("utf-8-sig", "replace")
 
 
 class _Resources(HTMLParser):
