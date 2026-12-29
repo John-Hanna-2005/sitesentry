@@ -20,6 +20,17 @@ SCRIPT_TYPES = {
     "application/x-javascript",
     "text/ecmascript",
     "application/ecmascript",
+    "application/x-ecmascript",
+    "text/x-ecmascript",
+    "text/x-javascript",
+    "text/javascript1.0",
+    "text/javascript1.1",
+    "text/javascript1.2",
+    "text/javascript1.3",
+    "text/javascript1.4",
+    "text/javascript1.5",
+    "text/jscript",
+    "text/livescript",
 }
 # Tags that look like markup inside these are only text.
 # noscript is among them because browsers that run scripts skip its contents.

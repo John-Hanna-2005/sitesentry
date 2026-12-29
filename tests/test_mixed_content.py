@@ -30,6 +30,8 @@ def found(html, *headers):
     [
         '<script src="http://a.test/x"></script>',
         '<script type="module" src=" HTTP://a.test/x "></script>',
+        '<script type="text/x-javascript" src="http://a.test/x"></script>',
+        '<script type="Text/JavaScript1.5" src="http://a.test/x"></script>',
         '<link rel="Stylesheet" href="http://a.test/x">',
         '<iframe src="http://a.test/x"></iframe>',
         '<frame src="http://a.test/x">',
