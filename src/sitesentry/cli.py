@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from sitesentry import __version__, audit
-from sitesentry.models import Severity
+from sitesentry.models import Audit, Severity
 from sitesentry.report import html as html_report
 from sitesentry.report import json as json_report
 from sitesentry.report import sarif as sarif_report
@@ -60,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
             # The report was asked for and doesn't exist, so this can't pass.
             sys.stderr.write(f"sitesentry: error: cannot write the report: {error}\n")
             return 2
-    if any(f.severity >= LEVELS[args.fail_on] for f in result.findings):
+    return exit_code(result, LEVELS[args.fail_on])
+
+
+def exit_code(result: Audit, fail_on: Severity) -> int:
+    if any(f.severity >= fail_on for f in result.findings):
         return 1
     return 2 if result.errors else 0
