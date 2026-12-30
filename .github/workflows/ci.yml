@@ -27,3 +27,25 @@ jobs:
       - run: ruff format --check .
       - run: pytest
       - run: pip-audit .
+
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # An expired certificate means some checks can't finish, so the action
+      # must fail, mark the audit incomplete and still write the report.
+      - uses: ./
+        id: audit
+        continue-on-error: true
+        with:
+          target: expired.badssl.com
+      - env:
+          OUTCOME: ${{ steps.audit.outcome }}
+          COMPLETE: ${{ steps.audit.outputs.complete }}
+          SARIF: ${{ steps.audit.outputs.sarif-file }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$COMPLETE" = false
+          jq -e '.runs[0].invocations[0].executionSuccessful == false' "$SARIF"
