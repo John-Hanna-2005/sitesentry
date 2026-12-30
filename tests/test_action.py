@@ -1,8 +1,9 @@
 import json
+import sys
 
 import pytest
 
-from sitesentry import action, fetch
+from sitesentry import action, audit, fetch
 from sitesentry.models import Response, TlsInfo
 
 
@@ -99,5 +100,21 @@ def test_site_text_is_printed_with_log_commands_off(runner, site, monkeypatch, c
     lines = capsys.readouterr().out.splitlines()
     token = lines[0].removeprefix("::stop-commands::")
     assert token != lines[0]
+    assert lines[-1] == f"::{token}::"
+    assert any("##[error]spoofed" in line for line in lines[1:-1])
+
+
+@pytest.mark.parametrize("error", [ValueError, RuntimeError])
+def test_error_from_the_audit_is_printed_with_log_commands_off(runner, monkeypatch, capfd, error):
+    def fail(target):
+        raise error("##[error]spoofed")
+
+    monkeypatch.setattr(audit, "run", fail)
+    # One stream, to see the order the runner would.
+    monkeypatch.setattr("sys.stderr", sys.stdout)
+    assert action.main() == 2
+    assert runner() == {}
+    lines = capfd.readouterr().out.splitlines()
+    token = lines[0].removeprefix("::stop-commands::")
     assert lines[-1] == f"::{token}::"
     assert any("##[error]spoofed" in line for line in lines[1:-1])

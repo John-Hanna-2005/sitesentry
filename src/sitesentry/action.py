@@ -8,6 +8,7 @@ import os
 import secrets
 import sys
 import tempfile
+import traceback
 
 from sitesentry import audit, cli
 from sitesentry.report import sarif as sarif_report
@@ -18,17 +19,23 @@ def main() -> int:
     fail_on = os.environ["SITESENTRY_FAIL_ON"]
     if fail_on not in cli.LEVELS:
         return _error(f"fail-on must be one of {', '.join(cli.LEVELS)}, not {fail_on!r}")
+    # Errors and the report quote the audited site, and the runner reads some
+    # text in the log as commands. Turn that off until both are printed.
+    token = secrets.token_hex(16)
+    print(f"::stop-commands::{token}", flush=True)
     try:
         result = audit.run(os.environ["SITESENTRY_TARGET"])
+        print(text_report.render(result))
     except ValueError as error:
         return _error(str(error))
-
-    # The report quotes the audited site, and the runner reads some text in
-    # the log as commands. Turn that off while it's printed.
-    token = secrets.token_hex(16)
-    print(f"::stop-commands::{token}")
-    print(text_report.render(result))
-    print(f"::{token}::")
+    except Exception:
+        # Left to Python, the traceback would be printed with commands back on.
+        traceback.print_exc()
+        return 2
+    finally:
+        # Errors go to stderr, so flush it before commands are turned back on.
+        sys.stderr.flush()
+        print(f"::{token}::", flush=True)
 
     try:
         # A new name each time, so two audits in one job don't share a file.
