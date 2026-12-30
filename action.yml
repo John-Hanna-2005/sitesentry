@@ -1,0 +1,42 @@
+name: SiteSentry
+description: Passive security configuration audit of a website you own
+
+inputs:
+  target:
+    description: Domain or URL to audit, such as example.com
+    required: true
+  fail-on:
+    description: "Lowest severity that fails the step: info, low, medium or high"
+    default: high
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report. Empty if the audit didn't run.
+    value: ${{ steps.audit.outputs.sarif-file }}
+  complete:
+    description: >-
+      "true" if every check finished, "false" if some didn't. Empty if the audit
+      didn't run. Only upload the report when this is "true".
+    value: ${{ steps.audit.outputs.complete }}
+
+runs:
+  using: composite
+  steps:
+    # Leaves the job's own Python as it was.
+    - uses: actions/setup-python@v6
+      id: python
+      with:
+        python-version: "3.13"
+        update-environment: false
+    - id: audit
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        SITESENTRY_TARGET: ${{ inputs.target }}
+        SITESENTRY_FAIL_ON: ${{ inputs.fail-on }}
+      run: |
+        venv=$(mktemp -d "$RUNNER_TEMP/sitesentry-venv-XXXXXX")
+        "$PYTHON" -m venv "$venv"
+        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
+        # -I keeps files in the workspace from being imported.
+        "$venv/bin/python" -I -m sitesentry.action
