@@ -36,6 +36,10 @@ def fetch(url: str, read_body: bool = False) -> Response:
         raw = urllib.request.urlopen(request, timeout=TIMEOUT)  # noqa: S310
     except urllib.error.HTTPError as error:
         raw = error
+    except (http.client.HTTPException, ValueError) as error:
+        # A broken reply or redirect raises these. To callers it is a failed
+        # request like any other.
+        raise OSError(f"bad response: {error!r}") from error
     with raw:
         headers = tuple((key.lower(), value) for key, value in raw.headers.items())
         body, body_error = _read_body(raw) if read_body else (b"", None)
