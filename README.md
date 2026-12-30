@@ -39,6 +39,58 @@ Options:
 
 Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
 
+## GitHub Action
+
+This workflow audits a site every Monday and sends the findings to code scanning:
+
+```yaml
+name: SiteSentry
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # to upload the report
+      # A private repository also needs:
+      # actions: read
+      # contents: read
+    steps:
+      - uses: John-Hanna-2005/sitesentry@main
+        id: sitesentry
+        with:
+          target: example.com
+          fail-on: medium
+      - uses: github/codeql-action/upload-sarif@v4
+        # Upload even when findings fail the job, but never an incomplete audit.
+        if: ${{ !cancelled() && steps.sitesentry.outputs.complete == 'true' }}
+        with:
+          sarif_file: ${{ steps.sitesentry.outputs.sarif-file }}
+          category: sitesentry
+```
+
+Replace `example.com` with a site you own or have permission to test. `@main` follows the latest code; put a commit SHA there to stay on a version you've looked at.
+
+| Input | Meaning |
+| --- | --- |
+| `target` | Domain or URL to audit. Required. |
+| `fail-on` | Lowest severity that fails the step: `info`, `low`, `medium` or `high` (the default). |
+
+| Output | Meaning |
+| --- | --- |
+| `sarif-file` | Path of the [SARIF](#sarif-output) report. |
+| `complete` | `true` if every check finished, `false` if some didn't. |
+
+The step fails on findings at or above `fail-on`, and also when a check couldn't finish. The text report is printed in the job log. If the audit doesn't run at all, both outputs are empty.
+
+Keep the `complete` condition on the upload: code scanning can close alerts for checks that didn't run. If you audit more than one site, give each upload its own `category`.
+
 ## Cookies
 
 Some cookies are dropped by the browser because their attributes contradict each other. SiteSentry reports these as medium severity:
@@ -138,7 +190,9 @@ If one rule has findings of different severities, its score is the highest of th
 - Some servers turn an old TLS version down by closing the connection or with a general `handshake_failure` alert. Those can't be told apart from other failures, so they show as not tested.
 - The old version handshakes can only use ciphers the local OpenSSL has, and only reach the server that answers this connection, not every server behind the name. SSL 3.0 and earlier aren't checked.
 - A website has no source files, so SARIF results use the hostname as a placeholder path. Code scanning can't show a code preview for them.
-- Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading.
+- Code scanning may not show that a SARIF report came from an incomplete audit, and can close alerts for checks that didn't run. Check the exit code before uploading. The [GitHub Action](#github-action) has a `complete` output for this, because exit code `1` can also come from an incomplete audit.
+- A site that stays incomplete gets no upload, so its code scanning alerts aren't updated until every check finishes. The failed job is the only signal.
+- The GitHub Action is tested on `ubuntu-latest` and doesn't support Windows runners. It has no inputs for `--email-domain` or `--dkim-selector`, and installs its dependencies from PyPI on each run without pinned versions.
 - The SPF count is the most a receiver could need. A sender that matches an early term stops sooner, so an over-limit record can still pass some mail.
 - SPF counting stops at the eleventh lookup, so problems further into an over-limit record aren't reported.
 - SPF isn't fully validated. Syntax errors, the limit on lookups that return nothing and the number of addresses behind `mx` and `ptr` aren't checked.
