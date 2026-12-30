@@ -35,8 +35,8 @@ runs:
         SITESENTRY_TARGET: ${{ inputs.target }}
         SITESENTRY_FAIL_ON: ${{ inputs.fail-on }}
       run: |
+        # -I keeps files in the workspace from being imported, such as a pip.py.
         venv=$(mktemp -d "$RUNNER_TEMP/sitesentry-venv-XXXXXX")
-        "$PYTHON" -m venv "$venv"
-        "$venv/bin/python" -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
-        # -I keeps files in the workspace from being imported.
+        "$PYTHON" -I -m venv "$venv"
+        "$venv/bin/python" -I -m pip install --quiet --disable-pip-version-check "$GITHUB_ACTION_PATH"
         "$venv/bin/python" -I -m sitesentry.action
