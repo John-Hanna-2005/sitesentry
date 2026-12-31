@@ -37,6 +37,9 @@ def load(path: str | None = None) -> list[AcceptedRisk]:
         return parse(data.decode("utf-8"))
     except UnicodeDecodeError as error:
         raise ValueError(f"{file} is not UTF-8") from error
+    except RecursionError as error:
+        # tomllib recurses once per level of nested arrays and tables.
+        raise ValueError(f"{file}: values are nested too deeply") from error
     except ValueError as error:
         raise ValueError(f"{file}: {error}") from error
 

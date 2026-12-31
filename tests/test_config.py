@@ -103,6 +103,12 @@ def test_unusable_default_file_is_an_error(here, make):
         config.load()
 
 
+def test_deeply_nested_file_is_an_error(here):
+    (here / "sitesentry.toml").write_text("accept = " + "[" * 5000 + "]" * 5000)
+    with pytest.raises(ValueError, match="nested too deeply"):
+        config.load()
+
+
 def test_oversized_file_is_an_error(here):
     (here / "sitesentry.toml").write_text(entry() + "#" * config.MAX_BYTES)
     with pytest.raises(ValueError, match="larger than 64 KiB"):
