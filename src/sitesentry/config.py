@@ -13,13 +13,17 @@ from sitesentry.rules import RULES
 
 DEFAULT_PATH = Path("sitesentry.toml")
 KEYS = {"rule", "reason", "expires"}
+# Far more than an entry for every rule needs.
+MAX_BYTES = 64 * 1024
 
 
 def load(path: str | None = None) -> list[AcceptedRisk]:
     """Read `path`, or sitesentry.toml in the current directory if there is one."""
     file = DEFAULT_PATH if path is None else Path(path)
     try:
-        text = file.read_text(encoding="utf-8")
+        # The path could be a link to something endless, such as /dev/zero.
+        with file.open("rb") as stream:
+            data = stream.read(MAX_BYTES + 1)
     except FileNotFoundError as error:
         # Only the default file is optional. One that was asked for must exist.
         if path is None:
@@ -27,10 +31,12 @@ def load(path: str | None = None) -> list[AcceptedRisk]:
         raise ValueError(f"cannot read {file}: {error.strerror}") from error
     except OSError as error:
         raise ValueError(f"cannot read {file}: {error.strerror}") from error
+    if len(data) > MAX_BYTES:
+        raise ValueError(f"{file} is larger than {MAX_BYTES // 1024} KiB")
+    try:
+        return parse(data.decode("utf-8"))
     except UnicodeDecodeError as error:
         raise ValueError(f"{file} is not UTF-8") from error
-    try:
-        return parse(text)
     except ValueError as error:
         raise ValueError(f"{file}: {error}") from error
 
