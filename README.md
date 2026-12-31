@@ -65,7 +65,7 @@ Accepted findings are still listed in every report, apart from the others, with 
 
 After the `expires` date the finding counts again, and SiteSentry prints a warning naming the rule.
 
-SiteSentry stops with exit code `2`, before making any request, if the file can't be read or has anything it doesn't understand: an unknown key or rule ID, a missing reason, or a rule listed twice. A missing `sitesentry.toml` is fine; a missing `--config` file is an error.
+SiteSentry stops with exit code `2`, before making any request, if the file can't be read or has anything it doesn't understand: an unknown key or rule ID, a missing reason, or a rule listed twice. The same goes for a file over 64 KiB. A missing `sitesentry.toml` is fine; a missing `--config` file is an error.
 
 ## GitHub Action
 
