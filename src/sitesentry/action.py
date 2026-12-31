@@ -10,7 +10,7 @@ import sys
 import tempfile
 import traceback
 
-from sitesentry import audit, cli
+from sitesentry import audit, cli, config
 from sitesentry.report import sarif as sarif_report
 from sitesentry.report import text as text_report
 
@@ -24,7 +24,8 @@ def main() -> int:
     token = secrets.token_hex(16)
     print(f"::stop-commands::{token}", flush=True)
     try:
-        result = audit.run(os.environ["SITESENTRY_TARGET"])
+        # sitesentry.toml is read from the working directory, here the workspace.
+        result = audit.run(os.environ["SITESENTRY_TARGET"], accepted_risks=config.load())
         print(text_report.render(result))
     except ValueError as error:
         return _error(str(error))

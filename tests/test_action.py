@@ -106,7 +106,7 @@ def test_site_text_is_printed_with_log_commands_off(runner, site, monkeypatch, c
 
 @pytest.mark.parametrize("error", [ValueError, RuntimeError])
 def test_error_from_the_audit_is_printed_with_log_commands_off(runner, monkeypatch, capfd, error):
-    def fail(target):
+    def fail(target, **_):
         raise error("##[error]spoofed")
 
     monkeypatch.setattr(audit, "run", fail)
