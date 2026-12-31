@@ -6,6 +6,7 @@ from sitesentry import cli, fetch
 from sitesentry.checks import cookies
 from sitesentry.models import Audit, Finding, Response, Severity
 from sitesentry.report import sarif
+from sitesentry.rules import RULES
 
 
 def finding(rule_id="HDR-NOSNIFF", severity=Severity.LOW, title="title", detail="detail"):
@@ -96,7 +97,7 @@ def test_incomplete_audit_is_not_a_success():
 def test_every_rule_in_the_checks_is_described():
     source = "".join(p.read_text() for p in Path(cookies.__file__).parent.glob("*.py"))
     used = set(re.findall(r'"((?:CONTENT|COOKIE|DNS|HDR|TLS)-[A-Z-]+)"', source))
-    assert used == set(sarif.RULES)
+    assert used == set(RULES)
 
 
 def test_cli_writes_sarif_and_keeps_exit_code(monkeypatch, capsys):
