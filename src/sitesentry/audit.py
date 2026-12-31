@@ -1,13 +1,15 @@
 """Runs every check against one site."""
 
 import ssl
+import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from functools import partial
 from urllib.parse import urlsplit
 
 from sitesentry import fetch
 from sitesentry.checks import cookies, dkim, email_dns, headers, mixed_content, tls
-from sitesentry.models import Audit
+from sitesentry.models import AcceptedRisk, Audit
 
 OLD_TLS_VERSIONS = {"1.0": ssl.TLSVersion.TLSv1, "1.1": ssl.TLSVersion.TLSv1_1}
 
@@ -31,7 +33,12 @@ def normalize_selectors(selectors: Sequence[str]) -> list[str]:
     return list(dict.fromkeys(selector.lower() for selector in selectors))
 
 
-def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[str] = ()) -> Audit:
+def run(
+    target: str,
+    email_domain: str | None = None,
+    dkim_selectors: Sequence[str] = (),
+    accepted_risks: Sequence[AcceptedRisk] = (),
+) -> Audit:
     host = normalize_target(target)
     selectors = normalize_selectors(dkim_selectors)
     domain = email_domain or host.removeprefix("www.")
@@ -67,6 +74,13 @@ def run(target: str, email_domain: str | None = None, dkim_selectors: Sequence[s
             audit.findings.extend(step())
         except OSError as error:
             audit.errors.append(f"{name}: {error}")
+    for risk in audit.accept(list(accepted_risks), datetime.now(UTC).date()):
+        # On stderr, so it explains why a finding is back without changing the report.
+        print(
+            f"sitesentry: warning: the accepted risk for {risk.rule_id} "
+            f"expired after {risk.expires}",
+            file=sys.stderr,
+        )
     return audit
 
 

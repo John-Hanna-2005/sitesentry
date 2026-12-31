@@ -35,9 +35,37 @@ Options:
 - `--output report.txt` writes the report to a file instead of the terminal, replacing the file if it exists.
 - `--fail-on medium` sets the lowest severity that makes the command fail. The default is `high`.
 - `--email-domain example.com` sets the domain for SPF, DMARC and DKIM when it differs from the host.
+- `--config accepted.toml` reads [accepted risks](#accepted-risks) from that file instead of `sitesentry.toml`.
 - `--dkim-selector google` checks the [DKIM](#dkim) key for that selector. Repeat it to check more.
 
-Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish or the report couldn't be written.
+Exit codes: `0` passed, `1` findings at or above the threshold, `2` some checks couldn't finish, the report couldn't be written or the arguments or config file were invalid.
+
+## Accepted risks
+
+Some findings are decisions rather than mistakes. List them in `sitesentry.toml`, in the directory you run SiteSentry from, and they stop failing the audit:
+
+```toml
+[[accept]]
+rule = "HDR-REFERRER"
+reason = "A partner needs the full URL until their new API is live"
+expires = 2027-06-30
+
+[[accept]]
+rule = "DNS-DMARC-NONE"
+reason = "Still collecting DMARC reports"
+```
+
+| Key | Meaning |
+| --- | --- |
+| `rule` | The rule ID shown next to the finding. Required. |
+| `reason` | Why you accept it, on one line. Required, and copied into reports. |
+| `expires` | Last day the entry applies, in UTC, written as a date without quotes. Optional. |
+
+Accepted findings are still listed in every report, apart from the others, with the reason. They don't count toward `--fail-on`. A check that couldn't finish still makes the audit incomplete.
+
+After the `expires` date the finding counts again, and SiteSentry prints a warning naming the rule.
+
+SiteSentry stops with exit code `2`, before making any request, if the file can't be read or has anything it doesn't understand: an unknown key or rule ID, a missing reason, or a rule listed twice. A missing `sitesentry.toml` is fine; a missing `--config` file is an error.
 
 ## GitHub Action
 
@@ -76,6 +104,12 @@ jobs:
 ```
 
 Replace `example.com` with a site you own or have permission to test. `@main` follows the latest code; put a commit SHA there to stay on a version you've looked at.
+
+To use [accepted risks](#accepted-risks), put `sitesentry.toml` at the top of your repository and check it out before the audit. This needs `contents: read` in the job's permissions:
+
+```yaml
+      - uses: actions/checkout@v6
+```
 
 | Input | Meaning |
 | --- | --- |
@@ -162,7 +196,7 @@ The report is one file with inline styles and no scripts, images or links, so op
 sitesentry example.com --format sarif > sitesentry.sarif
 ```
 
-The report is SARIF 2.1.0, which GitHub code scanning can import. It has one rule per rule ID found:
+The report is SARIF 2.1.0, which GitHub code scanning can import. It has one rule per rule ID found. [Accepted risks](#accepted-risks) are included as results with a `suppressions` entry holding the reason.
 
 | Severity | `level` | `security-severity` |
 | --- | --- | --- |
@@ -179,12 +213,15 @@ If one rule has findings of different severities, its score is the highest of th
 - **CSP is parsed, not string matched.** `'unsafe-inline'` isn't reported when a nonce or hash makes browsers ignore it, and multiple policies are combined the way browsers combine them.
 - **Failed checks are reported.** A DNS timeout shows up as an incomplete audit, never as a pass.
 - **Cookie values never appear in reports.**
+- **Accepting a risk doesn't hide it.** The finding moves to its own section, and a config file that can't be understood stops the run.
 
 ## Limitations
 
 - Only the home page is checked, so headers set on other routes, and mixed content on other pages, are missed.
 - Mixed content is found in the HTML as sent. Anything added by scripts, loaded by CSS (`url()`, `@import`, fonts) or by another framed page is missed, as are `<noscript>` contents, audio, video, `<object>`, `<embed>`, preloads and forms that submit over HTTP. `upgrade-insecure-requests` in a `<meta>` tag isn't taken into account.
 - The HTML report shows one run. It can quote response header values, redirect URLs, cookie names and resource addresses, so look it over before sharing it.
+- An accepted risk covers every finding with that rule ID, on every site audited with the file. You can't accept a rule for one cookie, resource or site only.
+- GitHub code scanning may not act on SARIF `suppressions`, so an accepted risk can still show as an open alert there.
 - Session cookies are recognized by name.
 - Only cookies set by the final response are checked, not ones set during redirects. Cookies that browsers reject for being `Secure` or prefixed but sent over plain HTTP aren't reported as rejected.
 - Some servers turn an old TLS version down by closing the connection or with a general `handshake_failure` alert. Those can't be told apart from other failures, so they show as not tested.

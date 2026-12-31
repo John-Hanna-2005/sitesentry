@@ -4,7 +4,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sitesentry import __version__, audit
+from sitesentry import __version__, audit, config
 from sitesentry.models import Audit, Severity
 from sitesentry.report import html as html_report
 from sitesentry.report import json as json_report
@@ -39,6 +39,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="SELECTOR",
         help="check the DKIM key for this selector; repeat for more",
     )
+    parser.add_argument(
+        "--config",
+        metavar="FILE",
+        help="read accepted risks from FILE instead of sitesentry.toml",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     return parser
 
@@ -47,7 +52,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
-        result = audit.run(args.target, args.email_domain, args.dkim_selector)
+        # Read first, so a mistake in it is reported before any request is made.
+        risks = config.load(args.config)
+        result = audit.run(args.target, args.email_domain, args.dkim_selector, risks)
     except ValueError as error:
         parser.error(str(error))
     report = REPORTS[args.format](result) + "\n"

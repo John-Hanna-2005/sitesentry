@@ -5,7 +5,7 @@ import json
 from urllib.parse import quote
 
 from sitesentry import __version__
-from sitesentry.models import Audit, Finding, Severity
+from sitesentry.models import AcceptedRisk, Audit, Finding, Severity
 from sitesentry.rules import RULES
 
 SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -23,10 +23,11 @@ SECURITY_SEVERITY = {Severity.HIGH: "8.0", Severity.MEDIUM: "5.0", Severity.LOW:
 
 
 def render(audit: Audit) -> str:
-    findings = audit.sorted_findings()
+    accepted = audit.sorted_accepted()
+    findings = audit.sorted_findings() + [f for f, _ in accepted]
     # Sorted by severity, so the first finding for an ID is its most severe.
     worst: dict[str, Finding] = {}
-    for finding in findings:
+    for finding in sorted(findings, key=lambda f: -f.severity):
         worst.setdefault(finding.rule_id, finding)
     rule_index = {rule_id: index for index, rule_id in enumerate(worst)}
     # A website has no source file. Code scanning needs a relative path, so
@@ -76,7 +77,19 @@ def render(audit: Audit) -> str:
             for f in findings
         ],
     }
+    if accepted:
+        # SARIF 2.1.0, section 3.27.23: if one result says whether it's
+        # suppressed, all of them must.
+        reasons = [None] * len(audit.findings) + [risk for _, risk in accepted]
+        for result, risk in zip(run["results"], reasons, strict=True):
+            result["suppressions"] = _suppressions(risk)
     return json.dumps({"$schema": SCHEMA, "version": "2.1.0", "runs": [run]}, indent=2)
+
+
+def _suppressions(risk: AcceptedRisk | None) -> list[dict]:
+    if risk is None:
+        return []
+    return [{"kind": "external", "status": "accepted", "justification": risk.reason}]
 
 
 def _rule(finding: Finding) -> dict:

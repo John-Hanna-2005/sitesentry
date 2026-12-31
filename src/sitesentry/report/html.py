@@ -3,7 +3,7 @@
 from datetime import UTC, datetime
 from html import escape
 
-from sitesentry.models import Audit, Finding, Severity
+from sitesentry.models import AcceptedRisk, Audit, Finding, Severity
 
 # Everything is inline, so opening the report never makes a request. The policy
 # makes the browser enforce that.
@@ -39,6 +39,8 @@ def render(audit: Audit, now: datetime | None = None) -> str:
         f"{sum(f.severity == level for f in audit.findings)} {level.label}"
         for level in sorted(Severity, reverse=True)
     )
+    if audit.accepted:
+        counts += f", {len(audit.accepted)} accepted"
     lines = [
         "<!doctype html>",
         '<html lang="en">',
@@ -76,22 +78,36 @@ def render(audit: Audit, now: datetime | None = None) -> str:
     if audit.findings:
         lines += [_finding(f) for f in audit.sorted_findings()]
     elif audit.errors:
-        lines.append("<p>The checks that finished found nothing.</p>")
+        found = "nothing else" if audit.accepted else "nothing"
+        lines.append(f"<p>The checks that finished found {found}.</p>")
+    elif audit.accepted:
+        lines.append("<p>No findings other than the accepted risks.</p>")
     else:
         lines.append("<p>No findings.</p>")
+    if audit.accepted:
+        lines.append("<h2>Accepted risks</h2>")
+        lines += [_finding(f, risk) for f, risk in audit.sorted_accepted()]
     lines += ["</body>", "</html>"]
     # Character references for anything outside ASCII, so the file reads the same
     # whatever encoding the terminal or a redirect writes it in.
     return "\n".join(lines).encode("ascii", "xmlcharrefreplace").decode("ascii")
 
 
-def _finding(finding: Finding) -> str:
+def _finding(finding: Finding, risk: AcceptedRisk | None = None) -> str:
+    if risk is None:
+        severity_class = finding.severity.label
+        last = f"<p><strong>Fix:</strong> {_text(finding.fix)}</p>"
+    else:
+        # No severity color, so it doesn't look like something still to do.
+        severity_class = "accepted"
+        until = f" until {risk.expires}" if risk.expires else ""
+        last = f"<p><strong>Accepted{until}:</strong> {_text(risk.reason)}</p>"
     return "\n".join(
         [
-            f'<article class="{finding.severity.label}">',
+            f'<article class="{severity_class}">',
             f"<h3>{finding.severity.label.upper()}: {_text(finding.title)}</h3>",
             f"<p>{_text(finding.detail)}</p>",
-            f"<p><strong>Fix:</strong> {_text(finding.fix)}</p>",
+            last,
             f'<p class="meta">Rule {_text(finding.rule_id)}</p>',
             "</article>",
         ]
