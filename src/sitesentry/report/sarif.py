@@ -6,6 +6,7 @@ from urllib.parse import quote
 
 from sitesentry import __version__
 from sitesentry.models import Audit, Finding, Severity
+from sitesentry.rules import RULES
 
 SCHEMA = "https://json.schemastore.org/sarif-2.1.0.json"
 HOMEPAGE = "https://github.com/John-Hanna-2005/sitesentry"
@@ -19,43 +20,6 @@ LEVELS = {
 # GitHub reads 7.0-8.9 as high, 4.0-6.9 as medium and 0.1-3.9 as low.
 # Informational findings get no score.
 SECURITY_SEVERITY = {Severity.HIGH: "8.0", Severity.MEDIUM: "5.0", Severity.LOW: "2.0"}
-
-# A rule describes every finding with its ID, so these leave out specifics
-# such as cookie names.
-RULES = {
-    "CONTENT-MIXED-ACTIVE": "Page loads scripts, styles or frames over HTTP",
-    "CONTENT-MIXED-PASSIVE": "Page loads images over HTTP",
-    "COOKIE-HTTPONLY": "Session cookie is missing HttpOnly",
-    "COOKIE-PREFIX": "Cookie breaks the rules for its name prefix",
-    "COOKIE-SAMESITE": "Cookie does not set SameSite",
-    "COOKIE-SAMESITE-NONE": "Cookie sets SameSite=None without Secure",
-    "COOKIE-SECURE": "Cookie is missing Secure",
-    "DNS-DKIM-INVALID": "DKIM record is invalid",
-    "DNS-DKIM-MISSING": "No DKIM record for the selector",
-    "DNS-DKIM-REVOKED": "DKIM key is revoked",
-    "DNS-DKIM-WEAK-KEY": "DKIM RSA key is under 2048 bits",
-    "DNS-DMARC-MISSING": "No usable DMARC record",
-    "DNS-DMARC-NONE": "DMARC only monitors",
-    "DNS-SPF-BROKEN-REFERENCE": "SPF include or redirect does not resolve",
-    "DNS-SPF-LOOKUP-LIMIT": "SPF needs more than 10 DNS lookups",
-    "DNS-SPF-LOOP": "SPF include or redirect loops",
-    "DNS-SPF-MISSING": "No SPF record",
-    "DNS-SPF-MULTIPLE": "More than one SPF record",
-    "DNS-SPF-PASS-ALL": "SPF allows any sender",
-    "HDR-CSP-INLINE": "CSP allows inline scripts",
-    "HDR-CSP-MISSING": "No Content-Security-Policy",
-    "HDR-CSP-WILDCARD": "CSP allows scripts from any host",
-    "HDR-FRAMING": "Page can be framed by other sites",
-    "HDR-HSTS-MISSING": "HSTS is not set",
-    "HDR-HSTS-SHORT": "HSTS lifetime is short",
-    "HDR-NOSNIFF": "MIME sniffing is not disabled",
-    "HDR-REFERRER": "Referrer-Policy leaks full URLs",
-    "HDR-SERVER-VERSION": "Server header shows a version",
-    "TLS-EXPIRING": "TLS certificate expires soon",
-    "TLS-INVALID": "TLS certificate failed verification",
-    "TLS-NO-REDIRECT": "HTTP does not redirect to HTTPS",
-    "TLS-OLD-VERSION": "Server accepts TLS 1.0 or 1.1",
-}
 
 
 def render(audit: Audit) -> str:
